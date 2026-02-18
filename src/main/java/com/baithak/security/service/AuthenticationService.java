@@ -38,9 +38,9 @@ import java.util.Set;
  * 4. INSERT user_credentials (BCrypt hash)
  * 5. INSERT user_roles (link to each role)
  */
+@RequiredArgsConstructor
 @Slf4j
 @Service
-@RequiredArgsConstructor
 public class AuthenticationService {
 
         private final UserRepository userRepository;

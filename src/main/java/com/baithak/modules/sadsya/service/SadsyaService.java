@@ -31,6 +31,7 @@ import java.util.stream.Collectors;
  * SadsyaService — creates user + SADSYA role + sadsya record, handles
  * transfers.
  */
+@SuppressWarnings("null")
 @Slf4j
 @Service
 @RequiredArgsConstructor

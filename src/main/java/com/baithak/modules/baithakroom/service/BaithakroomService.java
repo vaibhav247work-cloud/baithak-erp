@@ -20,6 +20,7 @@ import java.util.stream.Collectors;
 /**
  * BaithakroomService — CRUD operations for baithakrooms (physical locations).
  */
+@SuppressWarnings("null")
 @Slf4j
 @Service
 @RequiredArgsConstructor

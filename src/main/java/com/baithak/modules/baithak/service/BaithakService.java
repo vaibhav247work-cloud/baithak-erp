@@ -24,6 +24,7 @@ import java.util.stream.Collectors;
 /**
  * BaithakService — CRUD + approval workflow for Baithak (class/session group).
  */
+@SuppressWarnings("null")
 @Slf4j
 @Service
 @RequiredArgsConstructor

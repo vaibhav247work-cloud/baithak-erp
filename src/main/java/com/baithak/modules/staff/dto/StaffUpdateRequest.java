@@ -1,7 +1,7 @@
 package com.baithak.modules.staff.dto;
 
 import com.fasterxml.jackson.annotation.JsonProperty;
-import jakarta.validation.constraints.Email;
+
 import jakarta.validation.constraints.PositiveOrZero;
 
 import java.math.BigDecimal;
@@ -12,17 +12,17 @@ import java.time.LocalDate;
  */
 public record StaffUpdateRequest(
 
-        @JsonProperty("first_name") String firstName,
+                @JsonProperty("first_name") String firstName,
 
-        @JsonProperty("last_name") String lastName,
+                @JsonProperty("last_name") String lastName,
 
-        String mobile,
+                String mobile,
 
-        String designation,
+                String designation,
 
-        @JsonProperty("dept_id") Integer deptId,
+                @JsonProperty("dept_id") Integer deptId,
 
-        @PositiveOrZero(message = "Salary must be >= 0") BigDecimal salary,
+                @PositiveOrZero(message = "Salary must be >= 0") BigDecimal salary,
 
-        @JsonProperty("date_of_joining") LocalDate dateOfJoining) {
+                @JsonProperty("date_of_joining") LocalDate dateOfJoining) {
 }

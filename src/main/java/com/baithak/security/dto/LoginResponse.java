@@ -16,7 +16,7 @@ public record LoginResponse(
                 @JsonProperty("expires_in") Long expiresIn,
 
                 @JsonProperty("user_info") UserInfo userInfo) {
-        public record UserInfo(
+        				public record UserInfo(
                         @JsonProperty("user_id") Integer userId,
                         String email,
                         @JsonProperty("first_name") String firstName,

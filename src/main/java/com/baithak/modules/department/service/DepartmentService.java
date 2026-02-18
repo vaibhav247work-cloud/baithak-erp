@@ -19,6 +19,7 @@ import java.util.stream.Collectors;
 /**
  * DepartmentService — CRUD for departments.
  */
+@SuppressWarnings("null")
 @Slf4j
 @Service
 @RequiredArgsConstructor

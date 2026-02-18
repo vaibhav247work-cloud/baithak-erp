@@ -1,7 +1,7 @@
 package com.baithak.modules.schedule.service;
 
 import com.baithak.common.exception.BusinessException;
-import com.baithak.common.exception.ResourceNotFoundException;
+
 import com.baithak.modules.schedule.dto.TypeRequest;
 import com.baithak.modules.schedule.dto.TypeResponse;
 import com.baithak.modules.schedule.entity.Type;

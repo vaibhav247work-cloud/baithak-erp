@@ -27,6 +27,7 @@ import java.util.stream.Collectors;
  * NirupankarteService — creates user + credentials + NIRUPANKARTE role +
  * nirupankarte record.
  */
+@SuppressWarnings("null")
 @Slf4j
 @Service
 @RequiredArgsConstructor

@@ -21,6 +21,7 @@ import java.time.LocalDate;
 import java.util.List;
 import java.util.stream.Collectors;
 
+@SuppressWarnings("null")
 @Slf4j
 @Service
 @RequiredArgsConstructor
@@ -41,7 +42,6 @@ public class CommerceService {
     private final BaithakAdvancePaymentRepository advancePaymentRepository;
     private final PurchaseOrderRepository poRepository;
     private final PurchaseOrderItemRepository poItemRepository;
-    private final VendorBillRepository vendorBillRepository;
     private final BaithakRepository baithakRepository;
     private final SadsyaRepository sadsyaRepository;
 

@@ -30,6 +30,7 @@ import java.util.stream.Collectors;
  * StaffService — creates user + credentials + STAFF role + staff record in a
  * single transaction.
  */
+@SuppressWarnings("null")
 @Slf4j
 @Service
 @RequiredArgsConstructor
