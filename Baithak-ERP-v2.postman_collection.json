@@ -1,0 +1,2710 @@
+{
+    "info": {
+        "name": "Baithak ERP API (Updated)",
+        "description": "Updated API collection for Baithak ERP System with Redis-backed sessions, token rotation, and password management.\n\n## New Features (2026-02)\n- Redis-backed session management with opaque refresh tokens\n- Token rotation on every refresh\n- Concurrent session limits (default 10 per tenant)\n- Forgot password with rate limiting (2 requests/day per email)\n- Password reset tokens with 15-min expiry\n- Change password for authenticated users\n\n## Authentication Flow\n1. POST /api/auth/login \u2192 returns access_token (JWT) + refresh_token (opaque)\n2. POST /api/auth/refresh \u2192 new access_token + rotated refresh_token (header: Authorization: Bearer <refresh_token>)\n3. POST /api/auth/logout \u2192 invalidates current session\n4. POST /api/auth/forgot-password \u2192 sends reset token (rate limited: 2/day)\n5. POST /api/auth/reset-password \u2192 resets password using token\n6. POST /api/auth/change-password \u2192 change password (authenticated)",
+        "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+    },
+    "variable": [
+        {
+            "key": "baseUrl",
+            "value": "http://localhost:8080",
+            "type": "string"
+        },
+        {
+            "key": "accessToken",
+            "value": "",
+            "type": "string"
+        },
+        {
+            "key": "refreshToken",
+            "value": "",
+            "type": "string"
+        },
+        {
+            "key": "tenantId",
+            "value": "public",
+            "type": "string"
+        }
+    ],
+    "auth": {
+        "type": "bearer",
+        "bearer": [
+            {
+                "key": "token",
+                "value": "{{accessToken}}",
+                "type": "string"
+            }
+        ]
+    },
+    "item": [
+        {
+            "name": "1. Authentication",
+            "item": [
+                {
+                    "name": "Login",
+                    "event": [
+                        {
+                            "listen": "test",
+                            "script": {
+                                "exec": [
+                                    "if (pm.response.code === 200) {",
+                                    "    const response = pm.response.json();",
+                                    "    pm.collectionVariables.set('accessToken', response.data.access_token);",
+                                    "    pm.collectionVariables.set('refreshToken', response.data.refresh_token);",
+                                    "    console.log('Login successful');",
+                                    "    console.log('Access Token:', response.data.access_token.substring(0, 20) + '...');",
+                                    "    console.log('Refresh Token:', response.data.refresh_token);",
+                                    "}"
+                                ]
+                            }
+                        }
+                    ],
+                    "request": {
+                        "auth": {
+                            "type": "noauth"
+                        },
+                        "method": "POST",
+                        "header": [
+                            {
+                                "key": "Content-Type",
+                                "value": "application/json"
+                            },
+                            {
+                                "key": "X-Tenant-ID",
+                                "value": "{{tenantId}}"
+                            }
+                        ],
+                        "body": {
+                            "mode": "raw",
+                            "raw": "{\n  \"email\": \"admin@baithak.com\",\n  \"password\": \"Admin@123\"\n}"
+                        },
+                        "url": {
+                            "raw": "{{baseUrl}}/api/auth/login",
+                            "host": [
+                                "{{baseUrl}}"
+                            ],
+                            "path": [
+                                "api",
+                                "auth",
+                                "login"
+                            ]
+                        }
+                    }
+                },
+                {
+                    "name": "Register User",
+                    "request": {
+                        "method": "POST",
+                        "header": [
+                            {
+                                "key": "Content-Type",
+                                "value": "application/json"
+                            },
+                            {
+                                "key": "X-Tenant-ID",
+                                "value": "{{tenantId}}"
+                            }
+                        ],
+                        "body": {
+                            "mode": "raw",
+                            "raw": "{\n  \"firstName\": \"New\",\n  \"lastName\": \"User\",\n  \"email\": \"newuser@baithak.com\",\n  \"password\": \"Password@123\",\n  \"mobile\": \"9876543210\",\n  \"altMobile\": \"9876543211\",\n  \"address\": \"123 Main St\",\n  \"area\": \"Central\",\n  \"city\": \"Mumbai\",\n  \"state\": \"Maharashtra\",\n  \"pincode\": \"400001\",\n  \"education\": \"Graduate\",\n  \"businessInfo\": \"IT\",\n  \"roleNames\": [\"ADMIN\"]\n}"
+                        },
+                        "url": {
+                            "raw": "{{baseUrl}}/api/auth/register",
+                            "host": [
+                                "{{baseUrl}}"
+                            ],
+                            "path": [
+                                "api",
+                                "auth",
+                                "register"
+                            ]
+                        }
+                    }
+                },
+                {
+                    "name": "Refresh Token",
+                    "event": [
+                        {
+                            "listen": "test",
+                            "script": {
+                                "exec": [
+                                    "if (pm.response.code === 200) {",
+                                    "    const response = pm.response.json();",
+                                    "    pm.collectionVariables.set('accessToken', response.data.access_token);",
+                                    "    pm.collectionVariables.set('refreshToken', response.data.refresh_token);",
+                                    "    console.log('Token refreshed');",
+                                    "    console.log('New Access Token:', response.data.access_token.substring(0, 20) + '...');",
+                                    "    console.log('New Refresh Token:', response.data.refresh_token);",
+                                    "}"
+                                ]
+                            }
+                        }
+                    ],
+                    "request": {
+                        "auth": {
+                            "type": "noauth"
+                        },
+                        "method": "POST",
+                        "header": [
+                            {
+                                "key": "Content-Type",
+                                "value": "application/json"
+                            },
+                            {
+                                "key": "Authorization",
+                                "value": "Bearer {{refreshToken}}",
+                                "type": "text"
+                            }
+                        ],
+                        "url": {
+                            "raw": "{{baseUrl}}/api/auth/refresh",
+                            "host": [
+                                "{{baseUrl}}"
+                            ],
+                            "path": [
+                                "api",
+                                "auth",
+                                "refresh"
+                            ]
+                        }
+                    }
+                },
+                {
+                    "name": "Logout",
+                    "event": [
+                        {
+                            "listen": "test",
+                            "script": {
+                                "exec": [
+                                    "if (pm.response.code === 200) {",
+                                    "    pm.collectionVariables.set('accessToken', '');",
+                                    "    pm.collectionVariables.set('refreshToken', '');",
+                                    "    console.log('Logged out successfully');",
+                                    "}"
+                                ]
+                            }
+                        }
+                    ],
+                    "request": {
+                        "auth": {
+                            "type": "noauth"
+                        },
+                        "method": "POST",
+                        "header": [
+                            {
+                                "key": "Content-Type",
+                                "value": "application/json"
+                            },
+                            {
+                                "key": "Authorization",
+                                "value": "Bearer {{refreshToken}}",
+                                "type": "text"
+                            },
+                            {
+                                "key": "X-Tenant-ID",
+                                "value": "{{tenantId}}"
+                            }
+                        ],
+                        "url": {
+                            "raw": "{{baseUrl}}/api/auth/logout",
+                            "host": [
+                                "{{baseUrl}}"
+                            ],
+                            "path": [
+                                "api",
+                                "auth",
+                                "logout"
+                            ]
+                        }
+                    }
+                },
+                {
+                    "name": "Change Password",
+                    "event": [
+                        {
+                            "listen": "test",
+                            "script": {
+                                "exec": [
+                                    "if (pm.response.code === 200) {",
+                                    "    console.log('Password changed successfully');",
+                                    "}"
+                                ]
+                            }
+                        }
+                    ],
+                    "request": {
+                        "method": "POST",
+                        "header": [
+                            {
+                                "key": "Content-Type",
+                                "value": "application/json"
+                            },
+                            {
+                                "key": "X-Tenant-ID",
+                                "value": "{{tenantId}}"
+                            }
+                        ],
+                        "body": {
+                            "mode": "raw",
+                            "raw": "{\n  \"currentPassword\": \"Admin@123\",\n  \"newPassword\": \"NewPass@123\",\n  \"confirmPassword\": \"NewPass@123\"\n}"
+                        },
+                        "url": {
+                            "raw": "{{baseUrl}}/api/auth/change-password",
+                            "host": [
+                                "{{baseUrl}}"
+                            ],
+                            "path": [
+                                "api",
+                                "auth",
+                                "change-password"
+                            ]
+                        }
+                    }
+                },
+                {
+                    "name": "Forgot Password",
+                    "event": [
+                        {
+                            "listen": "test",
+                            "script": {
+                                "exec": [
+                                    "if (pm.response.code === 200) {",
+                                    "    console.log('Password reset email sent (if email exists)');",
+                                    "} else if (pm.response.code === 429) {",
+                                    "    console.log('Rate limit exceeded - max 2 requests per day');",
+                                    "}"
+                                ]
+                            }
+                        }
+                    ],
+                    "request": {
+                        "auth": {
+                            "type": "noauth"
+                        },
+                        "method": "POST",
+                        "header": [
+                            {
+                                "key": "Content-Type",
+                                "value": "application/json"
+                            },
+                            {
+                                "key": "X-Tenant-ID",
+                                "value": "{{tenantId}}"
+                            }
+                        ],
+                        "body": {
+                            "mode": "raw",
+                            "raw": "{\n  \"email\": \"user@baithak.com\"\n}"
+                        },
+                        "url": {
+                            "raw": "{{baseUrl}}/api/auth/forgot-password",
+                            "host": [
+                                "{{baseUrl}}"
+                            ],
+                            "path": [
+                                "api",
+                                "auth",
+                                "forgot-password"
+                            ]
+                        }
+                    }
+                },
+                {
+                    "name": "Reset Password",
+                    "event": [
+                        {
+                            "listen": "test",
+                            "script": {
+                                "exec": [
+                                    "if (pm.response.code === 200) {",
+                                    "    console.log('Password reset successfully');",
+                                    "    console.log('Account unlocked (if it was locked)');",
+                                    "} else if (pm.response.code === 400) {",
+                                    "    console.log('Invalid or expired token');",
+                                    "}"
+                                ]
+                            }
+                        }
+                    ],
+                    "request": {
+                        "auth": {
+                            "type": "noauth"
+                        },
+                        "method": "POST",
+                        "header": [
+                            {
+                                "key": "Content-Type",
+                                "value": "application/json"
+                            },
+                            {
+                                "key": "X-Tenant-ID",
+                                "value": "{{tenantId}}"
+                            }
+                        ],
+                        "body": {
+                            "mode": "raw",
+                            "raw": "{\n  \"token\": \"YOUR_RESET_TOKEN_HERE\",\n  \"newPassword\": \"NewPass@123\",\n  \"confirmPassword\": \"NewPass@123\"\n}"
+                        },
+                        "url": {
+                            "raw": "{{baseUrl}}/api/auth/reset-password",
+                            "host": [
+                                "{{baseUrl}}"
+                            ],
+                            "path": [
+                                "api",
+                                "auth",
+                                "reset-password"
+                            ]
+                        }
+                    }
+                }
+            ]
+        },
+        {
+            "name": "2. User Management",
+            "item": [
+                {
+                    "name": "Get All Users",
+                    "request": {
+                        "method": "GET",
+                        "header": [
+                            {
+                                "key": "X-Tenant-ID",
+                                "value": "{{tenantId}}"
+                            }
+                        ],
+                        "url": {
+                            "raw": "{{baseUrl}}/api/users",
+                            "host": [
+                                "{{baseUrl}}"
+                            ],
+                            "path": [
+                                "api",
+                                "users"
+                            ]
+                        }
+                    }
+                },
+                {
+                    "name": "Get User by ID",
+                    "request": {
+                        "method": "GET",
+                        "header": [
+                            {
+                                "key": "X-Tenant-ID",
+                                "value": "{{tenantId}}"
+                            }
+                        ],
+                        "url": {
+                            "raw": "{{baseUrl}}/api/users/1",
+                            "host": [
+                                "{{baseUrl}}"
+                            ],
+                            "path": [
+                                "api",
+                                "users",
+                                "1"
+                            ]
+                        }
+                    }
+                },
+                {
+                    "name": "Update User",
+                    "request": {
+                        "method": "PUT",
+                        "header": [
+                            {
+                                "key": "Content-Type",
+                                "value": "application/json"
+                            },
+                            {
+                                "key": "X-Tenant-ID",
+                                "value": "{{tenantId}}"
+                            }
+                        ],
+                        "body": {
+                            "mode": "raw",
+                            "raw": "{\n  \"firstName\": \"Updated\",\n  \"lastName\": \"User\",\n  \"email\": \"updated@baithak.com\",\n  \"mobile\": \"9876543210\",\n  \"city\": \"Pune\",\n  \"state\": \"Maharashtra\",\n  \"roleNames\": [\"ADMIN\"]\n}"
+                        },
+                        "url": {
+                            "raw": "{{baseUrl}}/api/users/1",
+                            "host": [
+                                "{{baseUrl}}"
+                            ],
+                            "path": [
+                                "api",
+                                "users",
+                                "1"
+                            ]
+                        }
+                    }
+                },
+                {
+                    "name": "Deactivate User",
+                    "request": {
+                        "method": "PATCH",
+                        "header": [
+                            {
+                                "key": "X-Tenant-ID",
+                                "value": "{{tenantId}}"
+                            }
+                        ],
+                        "url": {
+                            "raw": "{{baseUrl}}/api/users/1/deactivate",
+                            "host": [
+                                "{{baseUrl}}"
+                            ],
+                            "path": [
+                                "api",
+                                "users",
+                                "1",
+                                "deactivate"
+                            ]
+                        }
+                    }
+                }
+            ]
+        },
+        {
+            "name": "3. Role Management",
+            "item": [
+                {
+                    "name": "Get All Roles",
+                    "request": {
+                        "method": "GET",
+                        "header": [
+                            {
+                                "key": "X-Tenant-ID",
+                                "value": "{{tenantId}}"
+                            }
+                        ],
+                        "url": {
+                            "raw": "{{baseUrl}}/api/roles",
+                            "host": [
+                                "{{baseUrl}}"
+                            ],
+                            "path": [
+                                "api",
+                                "roles"
+                            ]
+                        }
+                    }
+                },
+                {
+                    "name": "Assign Roles to User",
+                    "event": [
+                        {
+                            "listen": "test",
+                            "script": {
+                                "exec": [
+                                    "if (pm.response.code === 200) {",
+                                    "    const response = pm.response.json();",
+                                    "    console.log('Roles assigned. User now has:', response.data.roles);",
+                                    "} else if (pm.response.code === 403) {",
+                                    "    console.log('Forbidden \u2014 only SUPER_ADMIN can assign SUPER_ADMIN role');",
+                                    "}"
+                                ]
+                            }
+                        }
+                    ],
+                    "request": {
+                        "method": "POST",
+                        "header": [
+                            {
+                                "key": "Content-Type",
+                                "value": "application/json"
+                            },
+                            {
+                                "key": "X-Tenant-ID",
+                                "value": "{{tenantId}}"
+                            }
+                        ],
+                        "body": {
+                            "mode": "raw",
+                            "raw": "{\n  \"role_names\": [\"ADMIN\"]\n}"
+                        },
+                        "url": {
+                            "raw": "{{baseUrl}}/api/users/1/roles/assign",
+                            "host": [
+                                "{{baseUrl}}"
+                            ],
+                            "path": [
+                                "api",
+                                "users",
+                                "1",
+                                "roles",
+                                "assign"
+                            ]
+                        }
+                    }
+                },
+                {
+                    "name": "Revoke Roles from User",
+                    "event": [
+                        {
+                            "listen": "test",
+                            "script": {
+                                "exec": [
+                                    "if (pm.response.code === 200) {",
+                                    "    const response = pm.response.json();",
+                                    "    console.log('Roles revoked. User now has:', response.data.roles);",
+                                    "} else if (pm.response.code === 400) {",
+                                    "    console.log('Bad request \u2014 user must retain at least one role');",
+                                    "}"
+                                ]
+                            }
+                        }
+                    ],
+                    "request": {
+                        "method": "POST",
+                        "header": [
+                            {
+                                "key": "Content-Type",
+                                "value": "application/json"
+                            },
+                            {
+                                "key": "X-Tenant-ID",
+                                "value": "{{tenantId}}"
+                            }
+                        ],
+                        "body": {
+                            "mode": "raw",
+                            "raw": "{\n  \"role_names\": [\"STAFF\"]\n}"
+                        },
+                        "url": {
+                            "raw": "{{baseUrl}}/api/users/1/roles/revoke",
+                            "host": [
+                                "{{baseUrl}}"
+                            ],
+                            "path": [
+                                "api",
+                                "users",
+                                "1",
+                                "roles",
+                                "revoke"
+                            ]
+                        }
+                    }
+                }
+            ]
+        },
+        {
+            "name": "4. Baithak Management",
+            "item": [
+                {
+                    "name": "Create Baithak",
+                    "request": {
+                        "method": "POST",
+                        "header": [
+                            {
+                                "key": "Content-Type",
+                                "value": "application/json"
+                            },
+                            {
+                                "key": "X-Tenant-ID",
+                                "value": "{{tenantId}}"
+                            }
+                        ],
+                        "body": {
+                            "mode": "raw",
+                            "raw": "{\n  \"baithak_name\": \"Main Baithak\",\n  \"baithak_type\": \"MAIN\",\n  \"parent_baithak_id\": null,\n  \"baithakroom_id\": 1,\n  \"mukhya_sadsya_name\": \"Ramesh Patel\",\n  \"contact_mobile\": \"9876543210\",\n  \"contact_email\": \"ramesh@example.com\",\n  \"registration_date\": \"2024-01-15\",\n  \"total_male\": 50,\n  \"total_female\": 30\n}"
+                        },
+                        "url": {
+                            "raw": "{{baseUrl}}/api/baithak",
+                            "host": [
+                                "{{baseUrl}}"
+                            ],
+                            "path": [
+                                "api",
+                                "baithak"
+                            ]
+                        }
+                    }
+                },
+                {
+                    "name": "Get All Baithaks",
+                    "request": {
+                        "method": "GET",
+                        "header": [
+                            {
+                                "key": "X-Tenant-ID",
+                                "value": "{{tenantId}}"
+                            }
+                        ],
+                        "url": {
+                            "raw": "{{baseUrl}}/api/baithak",
+                            "host": [
+                                "{{baseUrl}}"
+                            ],
+                            "path": [
+                                "api",
+                                "baithak"
+                            ]
+                        }
+                    }
+                },
+                {
+                    "name": "Get Baithak by ID",
+                    "request": {
+                        "method": "GET",
+                        "header": [
+                            {
+                                "key": "X-Tenant-ID",
+                                "value": "{{tenantId}}"
+                            }
+                        ],
+                        "url": {
+                            "raw": "{{baseUrl}}/api/baithak/1",
+                            "host": [
+                                "{{baseUrl}}"
+                            ],
+                            "path": [
+                                "api",
+                                "baithak",
+                                "1"
+                            ]
+                        }
+                    }
+                },
+                {
+                    "name": "Update Baithak",
+                    "request": {
+                        "method": "PUT",
+                        "header": [
+                            {
+                                "key": "Content-Type",
+                                "value": "application/json"
+                            },
+                            {
+                                "key": "X-Tenant-ID",
+                                "value": "{{tenantId}}"
+                            }
+                        ],
+                        "body": {
+                            "mode": "raw",
+                            "raw": "{\n  \"baithak_name\": \"Updated Baithak\",\n  \"baithak_type\": \"MAIN\",\n  \"baithakroom_id\": 1,\n  \"mukhya_sadsya_name\": \"Ramesh Patel Updated\",\n  \"contact_mobile\": \"9876543210\",\n  \"total_male\": 55,\n  \"total_female\": 35\n}"
+                        },
+                        "url": {
+                            "raw": "{{baseUrl}}/api/baithak/1",
+                            "host": [
+                                "{{baseUrl}}"
+                            ],
+                            "path": [
+                                "api",
+                                "baithak",
+                                "1"
+                            ]
+                        }
+                    }
+                },
+                {
+                    "name": "Approve/Reject Baithak",
+                    "request": {
+                        "method": "PATCH",
+                        "header": [
+                            {
+                                "key": "Content-Type",
+                                "value": "application/json"
+                            },
+                            {
+                                "key": "X-Tenant-ID",
+                                "value": "{{tenantId}}"
+                            }
+                        ],
+                        "body": {
+                            "mode": "raw",
+                            "raw": "{\n  \"approve_status\": \"APPROVED\"\n}"
+                        },
+                        "url": {
+                            "raw": "{{baseUrl}}/api/baithak/1/approve",
+                            "host": [
+                                "{{baseUrl}}"
+                            ],
+                            "path": [
+                                "api",
+                                "baithak",
+                                "1",
+                                "approve"
+                            ]
+                        }
+                    }
+                },
+                {
+                    "name": "Get Sub-Baithaks (Children)",
+                    "request": {
+                        "method": "GET",
+                        "header": [
+                            {
+                                "key": "X-Tenant-ID",
+                                "value": "{{tenantId}}"
+                            }
+                        ],
+                        "url": {
+                            "raw": "{{baseUrl}}/api/baithak/1/children",
+                            "host": [
+                                "{{baseUrl}}"
+                            ],
+                            "path": [
+                                "api",
+                                "baithak",
+                                "1",
+                                "children"
+                            ]
+                        }
+                    }
+                }
+            ]
+        },
+        {
+            "name": "5. Baithakroom Management",
+            "item": [
+                {
+                    "name": "Create Baithakroom",
+                    "request": {
+                        "method": "POST",
+                        "header": [
+                            {
+                                "key": "Content-Type",
+                                "value": "application/json"
+                            },
+                            {
+                                "key": "X-Tenant-ID",
+                                "value": "{{tenantId}}"
+                            }
+                        ],
+                        "body": {
+                            "mode": "raw",
+                            "raw": "{\n  \"room_name\": \"Hall A\",\n  \"district\": \"Mumbai\",\n  \"village_city\": \"Andheri\",\n  \"address\": \"123 Main Road\",\n  \"state\": \"Maharashtra\",\n  \"pincode\": \"400001\",\n  \"latitude\": 19.1136,\n  \"longitude\": 72.8697,\n  \"capacity\": 100,\n  \"internet_type\": \"Broadband\",\n  \"internet_speed_mbps\": 50.0\n}"
+                        },
+                        "url": {
+                            "raw": "{{baseUrl}}/api/baithakrooms",
+                            "host": [
+                                "{{baseUrl}}"
+                            ],
+                            "path": [
+                                "api",
+                                "baithakrooms"
+                            ]
+                        }
+                    }
+                },
+                {
+                    "name": "Get All Baithakrooms",
+                    "request": {
+                        "method": "GET",
+                        "header": [
+                            {
+                                "key": "X-Tenant-ID",
+                                "value": "{{tenantId}}"
+                            }
+                        ],
+                        "url": {
+                            "raw": "{{baseUrl}}/api/baithakrooms",
+                            "host": [
+                                "{{baseUrl}}"
+                            ],
+                            "path": [
+                                "api",
+                                "baithakrooms"
+                            ]
+                        }
+                    }
+                },
+                {
+                    "name": "Get Baithakroom by ID",
+                    "request": {
+                        "method": "GET",
+                        "header": [
+                            {
+                                "key": "X-Tenant-ID",
+                                "value": "{{tenantId}}"
+                            }
+                        ],
+                        "url": {
+                            "raw": "{{baseUrl}}/api/baithakrooms/1",
+                            "host": [
+                                "{{baseUrl}}"
+                            ],
+                            "path": [
+                                "api",
+                                "baithakrooms",
+                                "1"
+                            ]
+                        }
+                    }
+                },
+                {
+                    "name": "Update Baithakroom",
+                    "request": {
+                        "method": "PUT",
+                        "header": [
+                            {
+                                "key": "Content-Type",
+                                "value": "application/json"
+                            },
+                            {
+                                "key": "X-Tenant-ID",
+                                "value": "{{tenantId}}"
+                            }
+                        ],
+                        "body": {
+                            "mode": "raw",
+                            "raw": "{\n  \"room_name\": \"Hall A Updated\",\n  \"district\": \"Mumbai\",\n  \"village_city\": \"Borivali\",\n  \"capacity\": 120\n}"
+                        },
+                        "url": {
+                            "raw": "{{baseUrl}}/api/baithakrooms/1",
+                            "host": [
+                                "{{baseUrl}}"
+                            ],
+                            "path": [
+                                "api",
+                                "baithakrooms",
+                                "1"
+                            ]
+                        }
+                    }
+                },
+                {
+                    "name": "Deactivate Baithakroom",
+                    "request": {
+                        "method": "PATCH",
+                        "header": [
+                            {
+                                "key": "X-Tenant-ID",
+                                "value": "{{tenantId}}"
+                            }
+                        ],
+                        "url": {
+                            "raw": "{{baseUrl}}/api/baithakrooms/1/deactivate",
+                            "host": [
+                                "{{baseUrl}}"
+                            ],
+                            "path": [
+                                "api",
+                                "baithakrooms",
+                                "1",
+                                "deactivate"
+                            ]
+                        }
+                    }
+                },
+                {
+                    "name": "Delete Baithakroom",
+                    "request": {
+                        "method": "DELETE",
+                        "header": [
+                            {
+                                "key": "X-Tenant-ID",
+                                "value": "{{tenantId}}"
+                            }
+                        ],
+                        "url": {
+                            "raw": "{{baseUrl}}/api/baithakrooms/1",
+                            "host": [
+                                "{{baseUrl}}"
+                            ],
+                            "path": [
+                                "api",
+                                "baithakrooms",
+                                "1"
+                            ]
+                        }
+                    }
+                }
+            ]
+        },
+        {
+            "name": "6. Department Management",
+            "item": [
+                {
+                    "name": "Create Department",
+                    "request": {
+                        "method": "POST",
+                        "header": [
+                            {
+                                "key": "Content-Type",
+                                "value": "application/json"
+                            },
+                            {
+                                "key": "X-Tenant-ID",
+                                "value": "{{tenantId}}"
+                            }
+                        ],
+                        "body": {
+                            "mode": "raw",
+                            "raw": "{\n  \"dept_name\": \"Administration\",\n  \"description\": \"Admin and management department\"\n}"
+                        },
+                        "url": {
+                            "raw": "{{baseUrl}}/api/departments",
+                            "host": [
+                                "{{baseUrl}}"
+                            ],
+                            "path": [
+                                "api",
+                                "departments"
+                            ]
+                        }
+                    }
+                },
+                {
+                    "name": "Get All Departments",
+                    "request": {
+                        "method": "GET",
+                        "header": [
+                            {
+                                "key": "X-Tenant-ID",
+                                "value": "{{tenantId}}"
+                            }
+                        ],
+                        "url": {
+                            "raw": "{{baseUrl}}/api/departments",
+                            "host": [
+                                "{{baseUrl}}"
+                            ],
+                            "path": [
+                                "api",
+                                "departments"
+                            ]
+                        }
+                    }
+                },
+                {
+                    "name": "Get Department by ID",
+                    "request": {
+                        "method": "GET",
+                        "header": [
+                            {
+                                "key": "X-Tenant-ID",
+                                "value": "{{tenantId}}"
+                            }
+                        ],
+                        "url": {
+                            "raw": "{{baseUrl}}/api/departments/1",
+                            "host": [
+                                "{{baseUrl}}"
+                            ],
+                            "path": [
+                                "api",
+                                "departments",
+                                "1"
+                            ]
+                        }
+                    }
+                },
+                {
+                    "name": "Update Department",
+                    "request": {
+                        "method": "PUT",
+                        "header": [
+                            {
+                                "key": "Content-Type",
+                                "value": "application/json"
+                            },
+                            {
+                                "key": "X-Tenant-ID",
+                                "value": "{{tenantId}}"
+                            }
+                        ],
+                        "body": {
+                            "mode": "raw",
+                            "raw": "{\n  \"dept_name\": \"Administration Updated\",\n  \"description\": \"Updated description\"\n}"
+                        },
+                        "url": {
+                            "raw": "{{baseUrl}}/api/departments/1",
+                            "host": [
+                                "{{baseUrl}}"
+                            ],
+                            "path": [
+                                "api",
+                                "departments",
+                                "1"
+                            ]
+                        }
+                    }
+                }
+            ]
+        },
+        {
+            "name": "7. Staff Management",
+            "item": [
+                {
+                    "name": "Create Staff",
+                    "request": {
+                        "method": "POST",
+                        "header": [
+                            {
+                                "key": "Content-Type",
+                                "value": "application/json"
+                            },
+                            {
+                                "key": "X-Tenant-ID",
+                                "value": "{{tenantId}}"
+                            }
+                        ],
+                        "body": {
+                            "mode": "raw",
+                            "raw": "{\n  \"first_name\": \"Suresh\",\n  \"last_name\": \"Kumar\",\n  \"email\": \"suresh@baithak.com\",\n  \"password\": \"Staff@123\",\n  \"mobile\": \"9876543210\",\n  \"designation\": \"Manager\",\n  \"dept_id\": 1,\n  \"salary\": 35000.00,\n  \"date_of_joining\": \"2024-01-15\"\n}"
+                        },
+                        "url": {
+                            "raw": "{{baseUrl}}/api/staff",
+                            "host": [
+                                "{{baseUrl}}"
+                            ],
+                            "path": [
+                                "api",
+                                "staff"
+                            ]
+                        }
+                    }
+                },
+                {
+                    "name": "Get All Staff",
+                    "request": {
+                        "method": "GET",
+                        "header": [
+                            {
+                                "key": "X-Tenant-ID",
+                                "value": "{{tenantId}}"
+                            }
+                        ],
+                        "url": {
+                            "raw": "{{baseUrl}}/api/staff",
+                            "host": [
+                                "{{baseUrl}}"
+                            ],
+                            "path": [
+                                "api",
+                                "staff"
+                            ]
+                        }
+                    }
+                },
+                {
+                    "name": "Get Staff by ID",
+                    "request": {
+                        "method": "GET",
+                        "header": [
+                            {
+                                "key": "X-Tenant-ID",
+                                "value": "{{tenantId}}"
+                            }
+                        ],
+                        "url": {
+                            "raw": "{{baseUrl}}/api/staff/1",
+                            "host": [
+                                "{{baseUrl}}"
+                            ],
+                            "path": [
+                                "api",
+                                "staff",
+                                "1"
+                            ]
+                        }
+                    }
+                },
+                {
+                    "name": "Update Staff",
+                    "request": {
+                        "method": "PUT",
+                        "header": [
+                            {
+                                "key": "Content-Type",
+                                "value": "application/json"
+                            },
+                            {
+                                "key": "X-Tenant-ID",
+                                "value": "{{tenantId}}"
+                            }
+                        ],
+                        "body": {
+                            "mode": "raw",
+                            "raw": "{\n  \"first_name\": \"Suresh Updated\",\n  \"mobile\": \"9876543211\",\n  \"designation\": \"Senior Manager\",\n  \"salary\": 45000.00\n}"
+                        },
+                        "url": {
+                            "raw": "{{baseUrl}}/api/staff/1",
+                            "host": [
+                                "{{baseUrl}}"
+                            ],
+                            "path": [
+                                "api",
+                                "staff",
+                                "1"
+                            ]
+                        }
+                    }
+                },
+                {
+                    "name": "Deactivate Staff",
+                    "request": {
+                        "method": "PATCH",
+                        "header": [
+                            {
+                                "key": "X-Tenant-ID",
+                                "value": "{{tenantId}}"
+                            }
+                        ],
+                        "url": {
+                            "raw": "{{baseUrl}}/api/staff/1/deactivate",
+                            "host": [
+                                "{{baseUrl}}"
+                            ],
+                            "path": [
+                                "api",
+                                "staff",
+                                "1",
+                                "deactivate"
+                            ]
+                        }
+                    }
+                }
+            ]
+        },
+        {
+            "name": "8. Nirupankarte (Teachers)",
+            "item": [
+                {
+                    "name": "Create Nirupankarte",
+                    "request": {
+                        "method": "POST",
+                        "header": [
+                            {
+                                "key": "Content-Type",
+                                "value": "application/json"
+                            },
+                            {
+                                "key": "X-Tenant-ID",
+                                "value": "{{tenantId}}"
+                            }
+                        ],
+                        "body": {
+                            "mode": "raw",
+                            "raw": "{\n  \"first_name\": \"Mahesh\",\n  \"last_name\": \"Sharma\",\n  \"email\": \"mahesh@baithak.com\",\n  \"password\": \"Teacher@123\",\n  \"mobile\": \"9876543210\",\n  \"lecture_roll\": \"LR001\",\n  \"specialization\": \"MALE\",\n  \"experience_years\": 5,\n  \"qualification\": \"M.A.\"\n}"
+                        },
+                        "url": {
+                            "raw": "{{baseUrl}}/api/nirupankarte",
+                            "host": [
+                                "{{baseUrl}}"
+                            ],
+                            "path": [
+                                "api",
+                                "nirupankarte"
+                            ]
+                        }
+                    }
+                },
+                {
+                    "name": "Get All Nirupankarte",
+                    "request": {
+                        "method": "GET",
+                        "header": [
+                            {
+                                "key": "X-Tenant-ID",
+                                "value": "{{tenantId}}"
+                            }
+                        ],
+                        "url": {
+                            "raw": "{{baseUrl}}/api/nirupankarte",
+                            "host": [
+                                "{{baseUrl}}"
+                            ],
+                            "path": [
+                                "api",
+                                "nirupankarte"
+                            ]
+                        }
+                    }
+                },
+                {
+                    "name": "Get Nirupankarte by ID",
+                    "request": {
+                        "method": "GET",
+                        "header": [
+                            {
+                                "key": "X-Tenant-ID",
+                                "value": "{{tenantId}}"
+                            }
+                        ],
+                        "url": {
+                            "raw": "{{baseUrl}}/api/nirupankarte/1",
+                            "host": [
+                                "{{baseUrl}}"
+                            ],
+                            "path": [
+                                "api",
+                                "nirupankarte",
+                                "1"
+                            ]
+                        }
+                    }
+                },
+                {
+                    "name": "Update Nirupankarte",
+                    "request": {
+                        "method": "PUT",
+                        "header": [
+                            {
+                                "key": "Content-Type",
+                                "value": "application/json"
+                            },
+                            {
+                                "key": "X-Tenant-ID",
+                                "value": "{{tenantId}}"
+                            }
+                        ],
+                        "body": {
+                            "mode": "raw",
+                            "raw": "{\n  \"first_name\": \"Mahesh Updated\",\n  \"mobile\": \"9876543211\",\n  \"specialization\": \"FEMALE\",\n  \"experience_years\": 6,\n  \"qualification\": \"Ph.D.\"\n}"
+                        },
+                        "url": {
+                            "raw": "{{baseUrl}}/api/nirupankarte/1",
+                            "host": [
+                                "{{baseUrl}}"
+                            ],
+                            "path": [
+                                "api",
+                                "nirupankarte",
+                                "1"
+                            ]
+                        }
+                    }
+                }
+            ]
+        },
+        {
+            "name": "9. Sadsya (Students)",
+            "item": [
+                {
+                    "name": "Create Sadsya",
+                    "request": {
+                        "method": "POST",
+                        "header": [
+                            {
+                                "key": "Content-Type",
+                                "value": "application/json"
+                            },
+                            {
+                                "key": "X-Tenant-ID",
+                                "value": "{{tenantId}}"
+                            }
+                        ],
+                        "body": {
+                            "mode": "raw",
+                            "raw": "{\n  \"first_name\": \"Amit\",\n  \"last_name\": \"Shah\",\n  \"email\": \"amit@baithak.com\",\n  \"password\": \"Sadsya@123\",\n  \"mobile\": \"9876543210\",\n  \"sadsya_no\": \"SAD001\",\n  \"baithak_id\": 1,\n  \"gender\": \"MALE\",\n  \"date_of_birth\": \"2000-05-15\"\n}"
+                        },
+                        "url": {
+                            "raw": "{{baseUrl}}/api/sadsya",
+                            "host": [
+                                "{{baseUrl}}"
+                            ],
+                            "path": [
+                                "api",
+                                "sadsya"
+                            ]
+                        }
+                    }
+                },
+                {
+                    "name": "Get All Sadsya",
+                    "request": {
+                        "method": "GET",
+                        "header": [
+                            {
+                                "key": "X-Tenant-ID",
+                                "value": "{{tenantId}}"
+                            }
+                        ],
+                        "url": {
+                            "raw": "{{baseUrl}}/api/sadsya",
+                            "host": [
+                                "{{baseUrl}}"
+                            ],
+                            "path": [
+                                "api",
+                                "sadsya"
+                            ]
+                        }
+                    }
+                },
+                {
+                    "name": "Get Sadsya by ID",
+                    "request": {
+                        "method": "GET",
+                        "header": [
+                            {
+                                "key": "X-Tenant-ID",
+                                "value": "{{tenantId}}"
+                            }
+                        ],
+                        "url": {
+                            "raw": "{{baseUrl}}/api/sadsya/1",
+                            "host": [
+                                "{{baseUrl}}"
+                            ],
+                            "path": [
+                                "api",
+                                "sadsya",
+                                "1"
+                            ]
+                        }
+                    }
+                },
+                {
+                    "name": "Update Sadsya",
+                    "request": {
+                        "method": "PUT",
+                        "header": [
+                            {
+                                "key": "Content-Type",
+                                "value": "application/json"
+                            },
+                            {
+                                "key": "X-Tenant-ID",
+                                "value": "{{tenantId}}"
+                            }
+                        ],
+                        "body": {
+                            "mode": "raw",
+                            "raw": "{\n  \"first_name\": \"Amit Updated\",\n  \"last_name\": \"Shah\",\n  \"mobile\": \"9876543211\",\n  \"date_of_birth\": \"2000-06-20\"\n}"
+                        },
+                        "url": {
+                            "raw": "{{baseUrl}}/api/sadsya/1",
+                            "host": [
+                                "{{baseUrl}}"
+                            ],
+                            "path": [
+                                "api",
+                                "sadsya",
+                                "1"
+                            ]
+                        }
+                    }
+                },
+                {
+                    "name": "Transfer Sadsya",
+                    "request": {
+                        "method": "POST",
+                        "header": [
+                            {
+                                "key": "Content-Type",
+                                "value": "application/json"
+                            },
+                            {
+                                "key": "X-Tenant-ID",
+                                "value": "{{tenantId}}"
+                            }
+                        ],
+                        "body": {
+                            "mode": "raw",
+                            "raw": "{\n  \"to_baithak_id\": 2,\n  \"reason\": \"Relocation\"\n}"
+                        },
+                        "url": {
+                            "raw": "{{baseUrl}}/api/sadsya/1/transfer",
+                            "host": [
+                                "{{baseUrl}}"
+                            ],
+                            "path": [
+                                "api",
+                                "sadsya",
+                                "1",
+                                "transfer"
+                            ]
+                        }
+                    }
+                },
+                {
+                    "name": "Get Transfer History",
+                    "request": {
+                        "method": "GET",
+                        "header": [
+                            {
+                                "key": "X-Tenant-ID",
+                                "value": "{{tenantId}}"
+                            }
+                        ],
+                        "url": {
+                            "raw": "{{baseUrl}}/api/sadsya/1/transfers",
+                            "host": [
+                                "{{baseUrl}}"
+                            ],
+                            "path": [
+                                "api",
+                                "sadsya",
+                                "1",
+                                "transfers"
+                            ]
+                        }
+                    }
+                }
+            ]
+        },
+        {
+            "name": "10. Schedule & Sessions",
+            "item": [
+                {
+                    "name": "Create Type",
+                    "request": {
+                        "method": "POST",
+                        "header": [
+                            {
+                                "key": "Content-Type",
+                                "value": "application/json"
+                            },
+                            {
+                                "key": "X-Tenant-ID",
+                                "value": "{{tenantId}}"
+                            }
+                        ],
+                        "body": {
+                            "mode": "raw",
+                            "raw": "{\n  \"type_name\": \"Male Session\",\n  \"description\": \"Session type for male students\"\n}"
+                        },
+                        "url": {
+                            "raw": "{{baseUrl}}/api/types",
+                            "host": [
+                                "{{baseUrl}}"
+                            ],
+                            "path": [
+                                "api",
+                                "types"
+                            ]
+                        }
+                    }
+                },
+                {
+                    "name": "Get All Types",
+                    "request": {
+                        "method": "GET",
+                        "header": [
+                            {
+                                "key": "X-Tenant-ID",
+                                "value": "{{tenantId}}"
+                            }
+                        ],
+                        "url": {
+                            "raw": "{{baseUrl}}/api/types",
+                            "host": [
+                                "{{baseUrl}}"
+                            ],
+                            "path": [
+                                "api",
+                                "types"
+                            ]
+                        }
+                    }
+                },
+                {
+                    "name": "Create Schedule",
+                    "request": {
+                        "method": "POST",
+                        "header": [
+                            {
+                                "key": "Content-Type",
+                                "value": "application/json"
+                            },
+                            {
+                                "key": "X-Tenant-ID",
+                                "value": "{{tenantId}}"
+                            }
+                        ],
+                        "body": {
+                            "mode": "raw",
+                            "raw": "{\n  \"baithak_id\": 1,\n  \"type_id\": 1,\n  \"day_of_week\": \"MONDAY\",\n  \"start_time\": \"09:00\",\n  \"end_time\": \"11:00\"\n}"
+                        },
+                        "url": {
+                            "raw": "{{baseUrl}}/api/schedules",
+                            "host": [
+                                "{{baseUrl}}"
+                            ],
+                            "path": [
+                                "api",
+                                "schedules"
+                            ]
+                        }
+                    }
+                },
+                {
+                    "name": "Get All Schedules",
+                    "request": {
+                        "method": "GET",
+                        "header": [
+                            {
+                                "key": "X-Tenant-ID",
+                                "value": "{{tenantId}}"
+                            }
+                        ],
+                        "url": {
+                            "raw": "{{baseUrl}}/api/schedules",
+                            "host": [
+                                "{{baseUrl}}"
+                            ],
+                            "path": [
+                                "api",
+                                "schedules"
+                            ]
+                        }
+                    }
+                },
+                {
+                    "name": "Get Schedules by Baithak",
+                    "request": {
+                        "method": "GET",
+                        "header": [
+                            {
+                                "key": "X-Tenant-ID",
+                                "value": "{{tenantId}}"
+                            }
+                        ],
+                        "url": {
+                            "raw": "{{baseUrl}}/api/schedules/baithak/1",
+                            "host": [
+                                "{{baseUrl}}"
+                            ],
+                            "path": [
+                                "api",
+                                "schedules",
+                                "baithak",
+                                "1"
+                            ]
+                        }
+                    }
+                },
+                {
+                    "name": "Create Session",
+                    "request": {
+                        "method": "POST",
+                        "header": [
+                            {
+                                "key": "Content-Type",
+                                "value": "application/json"
+                            },
+                            {
+                                "key": "X-Tenant-ID",
+                                "value": "{{tenantId}}"
+                            }
+                        ],
+                        "body": {
+                            "mode": "raw",
+                            "raw": "{\n  \"schedule_id\": 1,\n  \"session_date\": \"2024-03-15\",\n  \"topic\": \"Introduction to Ethics\",\n  \"primary_nirupankarte_id\": 1,\n  \"substitute_nirupankarte_id\": null\n}"
+                        },
+                        "url": {
+                            "raw": "{{baseUrl}}/api/sessions",
+                            "host": [
+                                "{{baseUrl}}"
+                            ],
+                            "path": [
+                                "api",
+                                "sessions"
+                            ]
+                        }
+                    }
+                },
+                {
+                    "name": "Get All Sessions",
+                    "request": {
+                        "method": "GET",
+                        "header": [
+                            {
+                                "key": "X-Tenant-ID",
+                                "value": "{{tenantId}}"
+                            }
+                        ],
+                        "url": {
+                            "raw": "{{baseUrl}}/api/sessions",
+                            "host": [
+                                "{{baseUrl}}"
+                            ],
+                            "path": [
+                                "api",
+                                "sessions"
+                            ]
+                        }
+                    }
+                },
+                {
+                    "name": "Get Session by ID",
+                    "request": {
+                        "method": "GET",
+                        "header": [
+                            {
+                                "key": "X-Tenant-ID",
+                                "value": "{{tenantId}}"
+                            }
+                        ],
+                        "url": {
+                            "raw": "{{baseUrl}}/api/sessions/1",
+                            "host": [
+                                "{{baseUrl}}"
+                            ],
+                            "path": [
+                                "api",
+                                "sessions",
+                                "1"
+                            ]
+                        }
+                    }
+                },
+                {
+                    "name": "Update Session",
+                    "request": {
+                        "method": "PUT",
+                        "header": [
+                            {
+                                "key": "Content-Type",
+                                "value": "application/json"
+                            },
+                            {
+                                "key": "X-Tenant-ID",
+                                "value": "{{tenantId}}"
+                            }
+                        ],
+                        "body": {
+                            "mode": "raw",
+                            "raw": "{\n  \"schedule_id\": 1,\n  \"session_date\": \"2024-03-16\",\n  \"topic\": \"Advanced Ethics\",\n  \"primary_nirupankarte_id\": 1,\n  \"substitute_nirupankarte_id\": 2\n}"
+                        },
+                        "url": {
+                            "raw": "{{baseUrl}}/api/sessions/1",
+                            "host": [
+                                "{{baseUrl}}"
+                            ],
+                            "path": [
+                                "api",
+                                "sessions",
+                                "1"
+                            ]
+                        }
+                    }
+                },
+                {
+                    "name": "Mark Attendance",
+                    "request": {
+                        "method": "POST",
+                        "header": [
+                            {
+                                "key": "Content-Type",
+                                "value": "application/json"
+                            },
+                            {
+                                "key": "X-Tenant-ID",
+                                "value": "{{tenantId}}"
+                            }
+                        ],
+                        "body": {
+                            "mode": "raw",
+                            "raw": "{\n  \"nirupankarte_id\": 1,\n  \"is_present\": true,\n  \"role_type\": \"PRIMARY\",\n  \"remarks\": \"On time\"\n}"
+                        },
+                        "url": {
+                            "raw": "{{baseUrl}}/api/sessions/1/attendance",
+                            "host": [
+                                "{{baseUrl}}"
+                            ],
+                            "path": [
+                                "api",
+                                "sessions",
+                                "1",
+                                "attendance"
+                            ]
+                        }
+                    }
+                },
+                {
+                    "name": "Get Session Attendance",
+                    "request": {
+                        "method": "GET",
+                        "header": [
+                            {
+                                "key": "X-Tenant-ID",
+                                "value": "{{tenantId}}"
+                            }
+                        ],
+                        "url": {
+                            "raw": "{{baseUrl}}/api/sessions/1/attendance",
+                            "host": [
+                                "{{baseUrl}}"
+                            ],
+                            "path": [
+                                "api",
+                                "sessions",
+                                "1",
+                                "attendance"
+                            ]
+                        }
+                    }
+                }
+            ]
+        },
+        {
+            "name": "11. Infrastructure",
+            "item": [
+                {
+                    "name": "Create Category",
+                    "request": {
+                        "method": "POST",
+                        "header": [
+                            {
+                                "key": "Content-Type",
+                                "value": "application/json"
+                            },
+                            {
+                                "key": "X-Tenant-ID",
+                                "value": "{{tenantId}}"
+                            }
+                        ],
+                        "body": {
+                            "mode": "raw",
+                            "raw": "{\n  \"category_name\": \"Furniture\",\n  \"description\": \"Tables, chairs, desks\"\n}"
+                        },
+                        "url": {
+                            "raw": "{{baseUrl}}/api/infra/categories",
+                            "host": [
+                                "{{baseUrl}}"
+                            ],
+                            "path": [
+                                "api",
+                                "infra",
+                                "categories"
+                            ]
+                        }
+                    }
+                },
+                {
+                    "name": "Get All Categories",
+                    "request": {
+                        "method": "GET",
+                        "header": [
+                            {
+                                "key": "X-Tenant-ID",
+                                "value": "{{tenantId}}"
+                            }
+                        ],
+                        "url": {
+                            "raw": "{{baseUrl}}/api/infra/categories",
+                            "host": [
+                                "{{baseUrl}}"
+                            ],
+                            "path": [
+                                "api",
+                                "infra",
+                                "categories"
+                            ]
+                        }
+                    }
+                },
+                {
+                    "name": "Create Item",
+                    "request": {
+                        "method": "POST",
+                        "header": [
+                            {
+                                "key": "Content-Type",
+                                "value": "application/json"
+                            },
+                            {
+                                "key": "X-Tenant-ID",
+                                "value": "{{tenantId}}"
+                            }
+                        ],
+                        "body": {
+                            "mode": "raw",
+                            "raw": "{\n  \"category_id\": 1,\n  \"item_name\": \"Plastic Chair\",\n  \"description\": \"Standard white chair\"\n}"
+                        },
+                        "url": {
+                            "raw": "{{baseUrl}}/api/infra/items",
+                            "host": [
+                                "{{baseUrl}}"
+                            ],
+                            "path": [
+                                "api",
+                                "infra",
+                                "items"
+                            ]
+                        }
+                    }
+                },
+                {
+                    "name": "Get All Items",
+                    "request": {
+                        "method": "GET",
+                        "header": [
+                            {
+                                "key": "X-Tenant-ID",
+                                "value": "{{tenantId}}"
+                            }
+                        ],
+                        "url": {
+                            "raw": "{{baseUrl}}/api/infra/items",
+                            "host": [
+                                "{{baseUrl}}"
+                            ],
+                            "path": [
+                                "api",
+                                "infra",
+                                "items"
+                            ]
+                        }
+                    }
+                },
+                {
+                    "name": "Assign Infra to Room",
+                    "request": {
+                        "method": "POST",
+                        "header": [
+                            {
+                                "key": "Content-Type",
+                                "value": "application/json"
+                            },
+                            {
+                                "key": "X-Tenant-ID",
+                                "value": "{{tenantId}}"
+                            }
+                        ],
+                        "body": {
+                            "mode": "raw",
+                            "raw": "{\n  \"item_id\": 1,\n  \"quantity\": 25,\n  \"condition_status\": \"GOOD\",\n  \"notes\": \"Newly purchased\"\n}"
+                        },
+                        "url": {
+                            "raw": "{{baseUrl}}/api/baithakrooms/1/infra",
+                            "host": [
+                                "{{baseUrl}}"
+                            ],
+                            "path": [
+                                "api",
+                                "baithakrooms",
+                                "1",
+                                "infra"
+                            ]
+                        }
+                    }
+                },
+                {
+                    "name": "Get Room Infrastructure",
+                    "request": {
+                        "method": "GET",
+                        "header": [
+                            {
+                                "key": "X-Tenant-ID",
+                                "value": "{{tenantId}}"
+                            }
+                        ],
+                        "url": {
+                            "raw": "{{baseUrl}}/api/baithakrooms/1/infra",
+                            "host": [
+                                "{{baseUrl}}"
+                            ],
+                            "path": [
+                                "api",
+                                "baithakrooms",
+                                "1",
+                                "infra"
+                            ]
+                        }
+                    }
+                },
+                {
+                    "name": "Update Room Infrastructure",
+                    "request": {
+                        "method": "PUT",
+                        "header": [
+                            {
+                                "key": "Content-Type",
+                                "value": "application/json"
+                            },
+                            {
+                                "key": "X-Tenant-ID",
+                                "value": "{{tenantId}}"
+                            }
+                        ],
+                        "body": {
+                            "mode": "raw",
+                            "raw": "{\n  \"item_id\": 1,\n  \"quantity\": 30,\n  \"condition_status\": \"FAIR\",\n  \"notes\": \"Some wear and tear\"\n}"
+                        },
+                        "url": {
+                            "raw": "{{baseUrl}}/api/baithakrooms/1/infra/1",
+                            "host": [
+                                "{{baseUrl}}"
+                            ],
+                            "path": [
+                                "api",
+                                "baithakrooms",
+                                "1",
+                                "infra",
+                                "1"
+                            ]
+                        }
+                    }
+                },
+                {
+                    "name": "Remove Room Infrastructure",
+                    "request": {
+                        "method": "DELETE",
+                        "header": [
+                            {
+                                "key": "X-Tenant-ID",
+                                "value": "{{tenantId}}"
+                            }
+                        ],
+                        "url": {
+                            "raw": "{{baseUrl}}/api/baithakrooms/1/infra/1",
+                            "host": [
+                                "{{baseUrl}}"
+                            ],
+                            "path": [
+                                "api",
+                                "baithakrooms",
+                                "1",
+                                "infra",
+                                "1"
+                            ]
+                        }
+                    }
+                }
+            ]
+        },
+        {
+            "name": "12. Commerce Engine",
+            "item": [
+                {
+                    "name": "Vendors",
+                    "item": [
+                        {
+                            "name": "Create Vendor",
+                            "request": {
+                                "method": "POST",
+                                "header": [
+                                    {
+                                        "key": "Content-Type",
+                                        "value": "application/json"
+                                    },
+                                    {
+                                        "key": "X-Tenant-ID",
+                                        "value": "{{tenantId}}"
+                                    }
+                                ],
+                                "body": {
+                                    "mode": "raw",
+                                    "raw": "{\n  \"vendor_name\": \"Office Supplies Ltd\",\n  \"contact_person\": \"Rajesh Mehta\",\n  \"email\": \"rajesh@vendor.com\",\n  \"mobile\": \"9876543210\",\n  \"address\": \"Industrial Area, Pune\"\n}"
+                                },
+                                "url": {
+                                    "raw": "{{baseUrl}}/api/vendors",
+                                    "host": [
+                                        "{{baseUrl}}"
+                                    ],
+                                    "path": [
+                                        "api",
+                                        "vendors"
+                                    ]
+                                }
+                            }
+                        },
+                        {
+                            "name": "List Vendors",
+                            "request": {
+                                "method": "GET",
+                                "header": [
+                                    {
+                                        "key": "X-Tenant-ID",
+                                        "value": "{{tenantId}}"
+                                    }
+                                ],
+                                "url": {
+                                    "raw": "{{baseUrl}}/api/vendors",
+                                    "host": [
+                                        "{{baseUrl}}"
+                                    ],
+                                    "path": [
+                                        "api",
+                                        "vendors"
+                                    ]
+                                }
+                            }
+                        }
+                    ]
+                },
+                {
+                    "name": "Inventory",
+                    "item": [
+                        {
+                            "name": "Create Inventory Item",
+                            "request": {
+                                "method": "POST",
+                                "header": [
+                                    {
+                                        "key": "Content-Type",
+                                        "value": "application/json"
+                                    },
+                                    {
+                                        "key": "X-Tenant-ID",
+                                        "value": "{{tenantId}}"
+                                    }
+                                ],
+                                "body": {
+                                    "mode": "raw",
+                                    "raw": "{\n  \"item_name\": \"Notebook A4\",\n  \"item_code\": \"NB001\",\n  \"item_type\": \"CONSUMABLE\",\n  \"category\": \"Stationery\",\n  \"unit\": \"pcs\",\n  \"sadsya_price\": 50.00,\n  \"vendor_price\": 35.00,\n  \"vendor_id\": 1,\n  \"requires_advance\": false,\n  \"advance_percentage\": 0\n}"
+                                },
+                                "url": {
+                                    "raw": "{{baseUrl}}/api/inventory/items",
+                                    "host": [
+                                        "{{baseUrl}}"
+                                    ],
+                                    "path": [
+                                        "api",
+                                        "inventory",
+                                        "items"
+                                    ]
+                                }
+                            }
+                        },
+                        {
+                            "name": "List Inventory Items",
+                            "request": {
+                                "method": "GET",
+                                "header": [
+                                    {
+                                        "key": "X-Tenant-ID",
+                                        "value": "{{tenantId}}"
+                                    }
+                                ],
+                                "url": {
+                                    "raw": "{{baseUrl}}/api/inventory/items",
+                                    "host": [
+                                        "{{baseUrl}}"
+                                    ],
+                                    "path": [
+                                        "api",
+                                        "inventory",
+                                        "items"
+                                    ]
+                                }
+                            }
+                        },
+                        {
+                            "name": "View Inventory Ledger",
+                            "request": {
+                                "method": "GET",
+                                "header": [
+                                    {
+                                        "key": "X-Tenant-ID",
+                                        "value": "{{tenantId}}"
+                                    }
+                                ],
+                                "url": {
+                                    "raw": "{{baseUrl}}/api/inventory/ledger/1",
+                                    "host": [
+                                        "{{baseUrl}}"
+                                    ],
+                                    "path": [
+                                        "api",
+                                        "inventory",
+                                        "ledger",
+                                        "1"
+                                    ]
+                                }
+                            }
+                        }
+                    ]
+                },
+                {
+                    "name": "Requests",
+                    "item": [
+                        {
+                            "name": "Raise Request",
+                            "request": {
+                                "method": "POST",
+                                "header": [
+                                    {
+                                        "key": "Content-Type",
+                                        "value": "application/json"
+                                    },
+                                    {
+                                        "key": "X-Tenant-ID",
+                                        "value": "{{tenantId}}"
+                                    }
+                                ],
+                                "body": {
+                                    "mode": "raw",
+                                    "raw": "{\n  \"baithak_id\": 1,\n  \"sadsya_id\": 1,\n  \"remarks\": \"Monthly stationery\",\n  \"items\": [\n    { \"item_id\": 1, \"quantity\": 5 }\n  ]\n}"
+                                },
+                                "url": {
+                                    "raw": "{{baseUrl}}/api/requests",
+                                    "host": [
+                                        "{{baseUrl}}"
+                                    ],
+                                    "path": [
+                                        "api",
+                                        "requests"
+                                    ]
+                                }
+                            }
+                        },
+                        {
+                            "name": "List Requests",
+                            "request": {
+                                "method": "GET",
+                                "header": [
+                                    {
+                                        "key": "X-Tenant-ID",
+                                        "value": "{{tenantId}}"
+                                    }
+                                ],
+                                "url": {
+                                    "raw": "{{baseUrl}}/api/requests",
+                                    "host": [
+                                        "{{baseUrl}}"
+                                    ],
+                                    "path": [
+                                        "api",
+                                        "requests"
+                                    ]
+                                }
+                            }
+                        },
+                        {
+                            "name": "Get Request by ID",
+                            "request": {
+                                "method": "GET",
+                                "header": [
+                                    {
+                                        "key": "X-Tenant-ID",
+                                        "value": "{{tenantId}}"
+                                    }
+                                ],
+                                "url": {
+                                    "raw": "{{baseUrl}}/api/requests/1",
+                                    "host": [
+                                        "{{baseUrl}}"
+                                    ],
+                                    "path": [
+                                        "api",
+                                        "requests",
+                                        "1"
+                                    ]
+                                }
+                            }
+                        },
+                        {
+                            "name": "Update Request Status",
+                            "request": {
+                                "method": "PATCH",
+                                "header": [
+                                    {
+                                        "key": "Content-Type",
+                                        "value": "application/json"
+                                    },
+                                    {
+                                        "key": "X-Tenant-ID",
+                                        "value": "{{tenantId}}"
+                                    }
+                                ],
+                                "body": {
+                                    "mode": "raw",
+                                    "raw": "{\n  \"status\": \"APPROVED\",\n  \"remarks\": \"Approved by admin\"\n}"
+                                },
+                                "url": {
+                                    "raw": "{{baseUrl}}/api/requests/1/status",
+                                    "host": [
+                                        "{{baseUrl}}"
+                                    ],
+                                    "path": [
+                                        "api",
+                                        "requests",
+                                        "1",
+                                        "status"
+                                    ]
+                                }
+                            }
+                        },
+                        {
+                            "name": "Vendor Confirm Item",
+                            "request": {
+                                "method": "POST",
+                                "header": [
+                                    {
+                                        "key": "Content-Type",
+                                        "value": "application/json"
+                                    },
+                                    {
+                                        "key": "X-Tenant-ID",
+                                        "value": "{{tenantId}}"
+                                    }
+                                ],
+                                "body": {
+                                    "mode": "raw",
+                                    "raw": "{\n  \"vendor_status\": \"CONFIRMED\"\n}"
+                                },
+                                "url": {
+                                    "raw": "{{baseUrl}}/api/requests/1/items/1/vendor-confirm",
+                                    "host": [
+                                        "{{baseUrl}}"
+                                    ],
+                                    "path": [
+                                        "api",
+                                        "requests",
+                                        "1",
+                                        "items",
+                                        "1",
+                                        "vendor-confirm"
+                                    ]
+                                }
+                            }
+                        }
+                    ]
+                },
+                {
+                    "name": "Allocations",
+                    "item": [
+                        {
+                            "name": "Allocate Stock",
+                            "request": {
+                                "method": "POST",
+                                "header": [
+                                    {
+                                        "key": "Content-Type",
+                                        "value": "application/json"
+                                    },
+                                    {
+                                        "key": "X-Tenant-ID",
+                                        "value": "{{tenantId}}"
+                                    }
+                                ],
+                                "body": {
+                                    "mode": "raw",
+                                    "raw": "{\n  \"request_item_id\": 1,\n  \"quantity\": 5\n}"
+                                },
+                                "url": {
+                                    "raw": "{{baseUrl}}/api/allocations",
+                                    "host": [
+                                        "{{baseUrl}}"
+                                    ],
+                                    "path": [
+                                        "api",
+                                        "allocations"
+                                    ]
+                                }
+                            }
+                        }
+                    ]
+                },
+                {
+                    "name": "Deliveries",
+                    "item": [
+                        {
+                            "name": "Create Delivery",
+                            "request": {
+                                "method": "POST",
+                                "header": [
+                                    {
+                                        "key": "Content-Type",
+                                        "value": "application/json"
+                                    },
+                                    {
+                                        "key": "X-Tenant-ID",
+                                        "value": "{{tenantId}}"
+                                    }
+                                ],
+                                "body": {
+                                    "mode": "raw",
+                                    "raw": "{\n  \"request_id\": 1,\n  \"items\": [\n    { \"item_id\": 1, \"quantity\": 5 }\n  ]\n}"
+                                },
+                                "url": {
+                                    "raw": "{{baseUrl}}/api/deliveries",
+                                    "host": [
+                                        "{{baseUrl}}"
+                                    ],
+                                    "path": [
+                                        "api",
+                                        "deliveries"
+                                    ]
+                                }
+                            }
+                        },
+                        {
+                            "name": "Update Delivery Status",
+                            "request": {
+                                "method": "PATCH",
+                                "header": [
+                                    {
+                                        "key": "Content-Type",
+                                        "value": "application/json"
+                                    },
+                                    {
+                                        "key": "X-Tenant-ID",
+                                        "value": "{{tenantId}}"
+                                    }
+                                ],
+                                "body": {
+                                    "mode": "raw",
+                                    "raw": "{\n  \"status\": \"DELIVERED\"\n}"
+                                },
+                                "url": {
+                                    "raw": "{{baseUrl}}/api/deliveries/1/status",
+                                    "host": [
+                                        "{{baseUrl}}"
+                                    ],
+                                    "path": [
+                                        "api",
+                                        "deliveries",
+                                        "1",
+                                        "status"
+                                    ]
+                                }
+                            }
+                        }
+                    ]
+                },
+                {
+                    "name": "Billing & Payments",
+                    "item": [
+                        {
+                            "name": "Generate Bill",
+                            "request": {
+                                "method": "POST",
+                                "header": [
+                                    {
+                                        "key": "Content-Type",
+                                        "value": "application/json"
+                                    },
+                                    {
+                                        "key": "X-Tenant-ID",
+                                        "value": "{{tenantId}}"
+                                    }
+                                ],
+                                "body": {
+                                    "mode": "raw",
+                                    "raw": "{\n  \"delivery_id\": 1\n}"
+                                },
+                                "url": {
+                                    "raw": "{{baseUrl}}/api/bills/generate",
+                                    "host": [
+                                        "{{baseUrl}}"
+                                    ],
+                                    "path": [
+                                        "api",
+                                        "bills",
+                                        "generate"
+                                    ]
+                                }
+                            }
+                        },
+                        {
+                            "name": "List Bills",
+                            "request": {
+                                "method": "GET",
+                                "header": [
+                                    {
+                                        "key": "X-Tenant-ID",
+                                        "value": "{{tenantId}}"
+                                    }
+                                ],
+                                "url": {
+                                    "raw": "{{baseUrl}}/api/bills",
+                                    "host": [
+                                        "{{baseUrl}}"
+                                    ],
+                                    "path": [
+                                        "api",
+                                        "bills"
+                                    ]
+                                }
+                            }
+                        },
+                        {
+                            "name": "Record Bill Payment",
+                            "request": {
+                                "method": "POST",
+                                "header": [
+                                    {
+                                        "key": "Content-Type",
+                                        "value": "application/json"
+                                    },
+                                    {
+                                        "key": "X-Tenant-ID",
+                                        "value": "{{tenantId}}"
+                                    }
+                                ],
+                                "body": {
+                                    "mode": "raw",
+                                    "raw": "{\n  \"amount\": 250.00,\n  \"payment_mode\": \"CASH\",\n  \"reference_note\": \"Paid in full\",\n  \"payment_date\": \"2024-03-15\"\n}"
+                                },
+                                "url": {
+                                    "raw": "{{baseUrl}}/api/bills/1/payments",
+                                    "host": [
+                                        "{{baseUrl}}"
+                                    ],
+                                    "path": [
+                                        "api",
+                                        "bills",
+                                        "1",
+                                        "payments"
+                                    ]
+                                }
+                            }
+                        }
+                    ]
+                },
+                {
+                    "name": "Credit Limit",
+                    "item": [
+                        {
+                            "name": "Get Credit Limit",
+                            "request": {
+                                "method": "GET",
+                                "header": [
+                                    {
+                                        "key": "X-Tenant-ID",
+                                        "value": "{{tenantId}}"
+                                    }
+                                ],
+                                "url": {
+                                    "raw": "{{baseUrl}}/api/baithak/1/credit-limit",
+                                    "host": [
+                                        "{{baseUrl}}"
+                                    ],
+                                    "path": [
+                                        "api",
+                                        "baithak",
+                                        "1",
+                                        "credit-limit"
+                                    ]
+                                }
+                            }
+                        },
+                        {
+                            "name": "Set Credit Limit",
+                            "request": {
+                                "method": "PUT",
+                                "header": [
+                                    {
+                                        "key": "Content-Type",
+                                        "value": "application/json"
+                                    },
+                                    {
+                                        "key": "X-Tenant-ID",
+                                        "value": "{{tenantId}}"
+                                    }
+                                ],
+                                "body": {
+                                    "mode": "raw",
+                                    "raw": "{\n  \"credit_limit\": 50000.00\n}"
+                                },
+                                "url": {
+                                    "raw": "{{baseUrl}}/api/baithak/1/credit-limit",
+                                    "host": [
+                                        "{{baseUrl}}"
+                                    ],
+                                    "path": [
+                                        "api",
+                                        "baithak",
+                                        "1",
+                                        "credit-limit"
+                                    ]
+                                }
+                            }
+                        }
+                    ]
+                },
+                {
+                    "name": "Advance Payments",
+                    "item": [
+                        {
+                            "name": "Record Advance Payment",
+                            "request": {
+                                "method": "POST",
+                                "header": [
+                                    {
+                                        "key": "Content-Type",
+                                        "value": "application/json"
+                                    },
+                                    {
+                                        "key": "X-Tenant-ID",
+                                        "value": "{{tenantId}}"
+                                    }
+                                ],
+                                "body": {
+                                    "mode": "raw",
+                                    "raw": "{\n  \"request_item_id\": 1,\n  \"baithak_id\": 1,\n  \"payment\": {\n    \"amount\": 100.00,\n    \"payment_mode\": \"UPI\",\n    \"reference_note\": \"Advance for notebooks\",\n    \"payment_date\": \"2024-03-10\"\n  }\n}"
+                                },
+                                "url": {
+                                    "raw": "{{baseUrl}}/api/advance-payments",
+                                    "host": [
+                                        "{{baseUrl}}"
+                                    ],
+                                    "path": [
+                                        "api",
+                                        "advance-payments"
+                                    ]
+                                }
+                            }
+                        }
+                    ]
+                },
+                {
+                    "name": "Purchase Orders",
+                    "item": [
+                        {
+                            "name": "Create Purchase Order",
+                            "request": {
+                                "method": "POST",
+                                "header": [
+                                    {
+                                        "key": "Content-Type",
+                                        "value": "application/json"
+                                    },
+                                    {
+                                        "key": "X-Tenant-ID",
+                                        "value": "{{tenantId}}"
+                                    }
+                                ],
+                                "body": {
+                                    "mode": "raw",
+                                    "raw": "{\n  \"vendor_id\": 1,\n  \"order_date\": \"2024-03-10\",\n  \"expected_delivery_date\": \"2024-03-20\",\n  \"remarks\": \"Monthly restocking\",\n  \"items\": [\n    { \"item_id\": 1, \"quantity\": 100, \"unit_price\": 35.00 }\n  ]\n}"
+                                },
+                                "url": {
+                                    "raw": "{{baseUrl}}/api/purchase-orders",
+                                    "host": [
+                                        "{{baseUrl}}"
+                                    ],
+                                    "path": [
+                                        "api",
+                                        "purchase-orders"
+                                    ]
+                                }
+                            }
+                        },
+                        {
+                            "name": "Receive PO (Update Inventory)",
+                            "request": {
+                                "method": "PATCH",
+                                "header": [
+                                    {
+                                        "key": "X-Tenant-ID",
+                                        "value": "{{tenantId}}"
+                                    }
+                                ],
+                                "url": {
+                                    "raw": "{{baseUrl}}/api/purchase-orders/1/receive",
+                                    "host": [
+                                        "{{baseUrl}}"
+                                    ],
+                                    "path": [
+                                        "api",
+                                        "purchase-orders",
+                                        "1",
+                                        "receive"
+                                    ]
+                                }
+                            }
+                        }
+                    ]
+                }
+            ]
+        },
+        {
+            "name": "13. Health & Info",
+            "item": [
+                {
+                    "name": "Health Check",
+                    "request": {
+                        "auth": {
+                            "type": "noauth"
+                        },
+                        "method": "GET",
+                        "header": [],
+                        "url": {
+                            "raw": "{{baseUrl}}/actuator/health",
+                            "host": [
+                                "{{baseUrl}}"
+                            ],
+                            "path": [
+                                "actuator",
+                                "health"
+                            ]
+                        }
+                    }
+                },
+                {
+                    "name": "API Docs (OpenAPI)",
+                    "request": {
+                        "auth": {
+                            "type": "noauth"
+                        },
+                        "method": "GET",
+                        "header": [],
+                        "url": {
+                            "raw": "{{baseUrl}}/api-docs",
+                            "host": [
+                                "{{baseUrl}}"
+                            ],
+                            "path": [
+                                "api-docs"
+                            ]
+                        }
+                    }
+                }
+            ]
+        },
+        {
+            "name": "User Permissions Management",
+            "description": "Endpoints for granting granular permissions to specific users.",
+            "item": [
+                {
+                    "name": "Assign Permissions",
+                    "request": {
+                        "method": "POST",
+                        "header": [
+                            {
+                                "key": "Content-Type",
+                                "value": "application/json"
+                            }
+                        ],
+                        "body": {
+                            "mode": "raw",
+                            "raw": "{\n  \"permissions\": [\"VIEW_REPORTS\", \"MANAGE_USERS\"]\n}"
+                        },
+                        "url": {
+                            "raw": "{{baseUrl}}/api/users/1/permissions/assign",
+                            "host": [
+                                "{{baseUrl}}"
+                            ],
+                            "path": [
+                                "api",
+                                "users",
+                                "1",
+                                "permissions",
+                                "assign"
+                            ]
+                        }
+                    }
+                },
+                {
+                    "name": "Revoke Permissions",
+                    "request": {
+                        "method": "POST",
+                        "header": [
+                            {
+                                "key": "Content-Type",
+                                "value": "application/json"
+                            }
+                        ],
+                        "body": {
+                            "mode": "raw",
+                            "raw": "{\n  \"permissions\": [\"VIEW_REPORTS\"]\n}"
+                        },
+                        "url": {
+                            "raw": "{{baseUrl}}/api/users/1/permissions/revoke",
+                            "host": [
+                                "{{baseUrl}}"
+                            ],
+                            "path": [
+                                "api",
+                                "users",
+                                "1",
+                                "permissions",
+                                "revoke"
+                            ]
+                        }
+                    }
+                }
+            ]
+        }
+    ]
+}

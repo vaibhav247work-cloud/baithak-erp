@@ -5,6 +5,7 @@ import com.fasterxml.jackson.annotation.JsonInclude;
 import lombok.AllArgsConstructor;
 import lombok.Data;
 import lombok.NoArgsConstructor;
+import org.springframework.http.HttpStatus;
 
 import java.time.LocalDateTime;
 
@@ -22,6 +23,8 @@ public class ApiResponse<T> {
     private boolean success;
     private String message;
     private T data;
+    private Integer status;
+    private String error;
     
     @JsonFormat(shape = JsonFormat.Shape.STRING, pattern = "yyyy-MM-dd'T'HH:mm:ss")
     private LocalDateTime timestamp;
@@ -34,18 +37,22 @@ public class ApiResponse<T> {
     }
 
     public static <T> ApiResponse<T> success(String message, T data) {
-        return new ApiResponse<>(true, message, data);
+        return new ApiResponse<>(true, message, data, null, null, LocalDateTime.now());
     }
 
     public static <T> ApiResponse<T> success(T data) {
-        return new ApiResponse<>(true, "Operation successful", data);
+        return new ApiResponse<>(true, "Operation successful", data, null, null, LocalDateTime.now());
     }
 
     public static <T> ApiResponse<T> success(String message) {
-        return new ApiResponse<>(true, message, null);
+        return new ApiResponse<>(true, message, null, null, null, LocalDateTime.now());
     }
 
     public static <T> ApiResponse<T> error(String message) {
-        return new ApiResponse<>(false, message, null);
+        return new ApiResponse<>(false, message, null, null, null, LocalDateTime.now());
+    }
+
+    public static <T> ApiResponse<T> error(HttpStatus status, String error, String message) {
+        return new ApiResponse<>(false, message, null, status.value(), error, LocalDateTime.now());
     }
 }

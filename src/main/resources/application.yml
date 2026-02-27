@@ -32,9 +32,42 @@ spring:
       max-request-size: 10MB
 
   jackson:
-    default-property-inclusion: non_null
+    # default-property-inclusion: non_null
     serialization:
       write-dates-as-timestamps: false
+
+  # Redis Configuration
+  data:
+    redis:
+      host: ${REDIS_HOST:127.0.0.1}
+      port: ${REDIS_PORT:6379}
+      password: ${REDIS_PASSWORD:}
+      timeout: 5000
+
+      # Disable Redis repository scanning
+      repositories:
+        enabled: false
+
+      lettuce:
+        pool:
+          enabled: true
+          max-active: 8
+          max-idle: 8
+          min-idle: 2
+          max-wait: 2000ms
+
+  # Mail Configuration
+  mail:
+    host: ${MAIL_HOST:smtp.gmail.com}
+    port: ${MAIL_PORT:587}
+    username: ${MAIL_USERNAME:}
+    password: ${MAIL_PASSWORD:}
+    properties:
+      mail:
+        smtp:
+          auth: true
+          starttls:
+            enable: true
 
 # Application Configuration
 app:
@@ -43,20 +76,35 @@ app:
 
   security:
     jwt:
-      secret: 404E635266556A586E3272357538782F413F4428472B4B6250645367566B5970
-      expiration: 86400000 # 24 hours
-      refresh-expiration: 604800000 # 7 days
+      secret: ${JWT_SECRET:V3VQKzZzM2tJQ1hEbjNnZkRzU0xYQm1vRmE0T2RrTzZxS2JvR0J4Z1dHTjRrWnI5T2VvQmJXc2lKcFRkQkF4Q0R1NQ==}
+
     account-lock-threshold: 5
 
+    token:
+      default-access-expiry-minutes: 1440
+      default-refresh-expiry-minutes: 10080
+      default-max-concurrent-sessions: 10
+
+    password-reset:
+      token-expiry-minutes: 15
+      token-length: 32
+      max-requests-per-day: 2
+
+  notification:
+    whatsapp:
+      enabled: false
+      api-url: ${WHATSAPP_API_URL:}
+      api-key: ${WHATSAPP_API_KEY:}
+
   cors:
-    allowed-origins: "*"
+    allowed-origins: http://localhost:5173
     allowed-methods: GET,POST,PUT,DELETE,PATCH,OPTIONS
     allowed-headers: "*"
-    exposed-headers: X-Total-Count,X-Correlation-ID
+    exposed-headers: Authorization,X-Total-Count,X-Correlation-ID,X-Tenant-ID
     max-age: 3600
 
   multitenancy:
-    strategy: SCHEMA # SCHEMA or DATABASE
+    strategy: SCHEMA
     default-tenant: public
 
 # Logging Configuration
@@ -68,6 +116,7 @@ logging:
     org.springframework.security: DEBUG
     org.hibernate.SQL: DEBUG
     org.hibernate.type.descriptor.sql.BasicBinder: TRACE
+
   pattern:
     console: "%d{yyyy-MM-dd HH:mm:ss} - %msg%n"
     file: "%d{yyyy-MM-dd HH:mm:ss} [%thread] %-5level %logger{36} - %msg%n"
@@ -79,12 +128,14 @@ management:
       exposure:
         include: health,info,metrics
       base-path: /actuator
+
   endpoint:
     health:
       show-details: when-authorized
-  metrics:
-    export:
-      prometheus:
+
+  prometheus:
+    metrics:
+      export:
         enabled: false
 
 # SpringDoc OpenAPI Configuration
@@ -92,14 +143,17 @@ springdoc:
   api-docs:
     path: /api-docs
     enabled: true
+
   swagger-ui:
     path: /swagger-ui.html
     enabled: true
     tags-sorter: alpha
     operations-sorter: alpha
+
   show-actuator: false
 
 ---
+
 # Development Profile
 spring:
   config:
@@ -111,6 +165,7 @@ spring:
     username: root
     password: root
     driver-class-name: com.mysql.cj.jdbc.Driver
+
     hikari:
       maximum-pool-size: 10
       minimum-idle: 5
@@ -119,6 +174,11 @@ spring:
       max-lifetime: 1800000
       auto-commit: true
       pool-name: BaithakHikariPool
+
+  data:
+    redis:
+      host: localhost
+      port: 6379
 
   jpa:
     hibernate:
@@ -134,6 +194,7 @@ logging:
     org.hibernate.SQL: DEBUG
 
 ---
+
 # Production Profile
 spring:
   config:
@@ -143,8 +204,9 @@ spring:
   datasource:
     url: ${DB_URL:jdbc:mysql://mysql:3306/baithak_erp}
     username: ${DB_USERNAME:baithak}
-    password: ${DB_PASSWORD:baithak_secure_pass}
+    password: ${DB_PASSWORD:CHANGE_ME}
     driver-class-name: com.mysql.cj.jdbc.Driver
+
     hikari:
       maximum-pool-size: 20
       minimum-idle: 10
@@ -153,6 +215,20 @@ spring:
       max-lifetime: 1800000
       auto-commit: true
       pool-name: BaithakHikariPool
+
+  data:
+    redis:
+      host: ${REDIS_HOST:redis}
+      port: ${REDIS_PORT:6379}
+      password: ${REDIS_PASSWORD:}
+
+      lettuce:
+        pool:
+          enabled: true
+          max-active: 16
+          max-idle: 8
+          min-idle: 4
+          max-wait: 2000ms
 
   jpa:
     hibernate:
@@ -167,6 +243,7 @@ logging:
     root: WARN
     com.baithak: INFO
     org.hibernate.SQL: WARN
+
   file:
     name: /var/log/baithak-erp/application.log
     max-size: 10MB

@@ -19,5 +19,7 @@ import java.lang.annotation.Target;
 @Target({ ElementType.METHOD, ElementType.TYPE })
 @Retention(RetentionPolicy.RUNTIME)
 public @interface RoleRequired {
-    String[] value();
+    String[] value() default {}; // Roles
+
+    String[] permissions() default {}; // Granular custom permissions
 }

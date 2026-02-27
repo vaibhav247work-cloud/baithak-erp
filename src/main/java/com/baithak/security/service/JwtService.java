@@ -15,8 +15,11 @@ import java.util.*;
 import java.util.function.Function;
 
 /**
- * JWT Service — generates and validates tokens.
- * Tokens include: userId, email (subject), roles[], tenantId.
+ * JWT Service — generates and validates access tokens only.
+ * Refresh tokens are now opaque strings managed by RedisSessionService.
+ *
+ * Access token expiry is dynamic (per-tenant, read from Redis via
+ * TenantTokenConfigService at login/refresh time).
  */
 @Slf4j
 @Service
@@ -24,12 +27,6 @@ public class JwtService {
 
     @Value("${app.security.jwt.secret}")
     private String secretKey;
-
-    @Value("${app.security.jwt.expiration}")
-    private long jwtExpiration;
-
-    @Value("${app.security.jwt.refresh-expiration}")
-    private long refreshExpiration;
 
     public String extractUsername(String token) {
         return extractClaim(token, Claims::getSubject);
@@ -41,30 +38,31 @@ public class JwtService {
     }
 
     /**
-     * Generate access token with user's roles embedded as claims.
+     * Generate access token with dynamic expiry.
+     *
+     * @param userDetails   the authenticated user
+     * @param expiryMinutes token lifetime in minutes (from tenant config)
+     * @return signed JWT string
      */
-    public String generateToken(UserDetails userDetails) {
+    public String generateToken(UserDetails userDetails, long expiryMinutes) {
         Map<String, Object> extraClaims = new HashMap<>();
         if (userDetails instanceof User user) {
             extraClaims.put("userId", user.getUserId());
             extraClaims.put("roles", user.getRoleNames());
         }
-        return buildToken(extraClaims, userDetails, jwtExpiration);
-    }
-
-    public String generateRefreshToken(UserDetails userDetails) {
-        return buildToken(new HashMap<>(), userDetails, refreshExpiration);
+        long expiryMs = expiryMinutes * 60 * 1000;
+        return buildToken(extraClaims, userDetails, expiryMs);
     }
 
     private String buildToken(
             Map<String, Object> extraClaims,
             UserDetails userDetails,
-            long expiration) {
+            long expirationMs) {
         return Jwts.builder()
                 .claims(extraClaims)
                 .subject(userDetails.getUsername()) // email
                 .issuedAt(new Date(System.currentTimeMillis()))
-                .expiration(new Date(System.currentTimeMillis() + expiration))
+                .expiration(new Date(System.currentTimeMillis() + expirationMs))
                 .signWith(getSignInKey())
                 .compact();
     }

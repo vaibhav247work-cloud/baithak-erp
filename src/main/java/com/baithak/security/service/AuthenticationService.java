@@ -8,6 +8,7 @@ import com.baithak.security.entity.UserCredential;
 import com.baithak.security.repository.RoleRepository;
 import com.baithak.security.repository.UserCredentialRepository;
 import com.baithak.security.repository.UserRepository;
+import com.baithak.tenant.TenantContext;
 import jakarta.servlet.http.HttpServletRequest;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -21,22 +22,33 @@ import java.time.LocalDateTime;
 import java.util.Set;
 
 /**
- * AuthenticationService — handles login (with account locking) and user
+ * AuthenticationService — handles login, token refresh, logout, and user
  * registration.
  *
- * LOGIN FLOW:
+ * LOGIN FLOW (Redis-backed sessions):
  * 1. Find user by email (with roles + credential eager loaded)
- * 2. Check account_locked → 423 if locked
+ * 2. Check account_locked -> 423 if locked
  * 3. Verify BCrypt password
  * 4. On failure: increment failed_login_attempts, lock if >= threshold
- * 5. On success: reset attempts, update last_login_at/ip, generate JWT
+ * 5. On success: reset attempts, update last_login_at/ip
+ * 6. Read per-tenant token config from Redis (via TenantTokenConfigService)
+ * 7. Create Redis session (via RedisSessionService) — handles concurrent
+ * session eviction
+ * 8. Generate JWT access token with dynamic expiry
+ * 9. Return access_token (JWT) + refresh_token (opaque) + user_info
  *
- * REGISTER FLOW (single transaction):
+ * REFRESH FLOW (token rotation):
+ * 1. Validate refresh token via RedisSessionService
+ * 2. Generate new JWT access token + new opaque refresh token (rotation)
+ * 3. Old refresh token is invalidated
+ *
+ * LOGOUT FLOW:
+ * 1. Delete current session from Redis via RedisSessionService
+ *
+ * REGISTER FLOW (unchanged):
  * 1. Validate email uniqueness
  * 2. Validate caller cannot create SUPER_ADMIN (unless caller is SUPER_ADMIN)
- * 3. INSERT users
- * 4. INSERT user_credentials (BCrypt hash)
- * 5. INSERT user_roles (link to each role)
+ * 3. INSERT users, user_credentials, user_roles
  */
 @RequiredArgsConstructor
 @Slf4j
@@ -48,15 +60,14 @@ public class AuthenticationService {
         private final UserCredentialRepository credentialRepository;
         private final JwtService jwtService;
         private final PasswordEncoder passwordEncoder;
-
-        @Value("${app.security.jwt.expiration}")
-        private long jwtExpiration;
+        private final RedisSessionService redisSessionService;
+        private final TenantTokenConfigService tenantTokenConfigService;
 
         @Value("${app.security.account-lock-threshold:5}")
         private int accountLockThreshold;
 
         /**
-         * Login with email + password. Handles account locking.
+         * Login with email + password. Creates a Redis-backed session.
          */
         @Transactional
         public LoginResponse login(LoginRequest request, HttpServletRequest httpRequest) {
@@ -104,41 +115,81 @@ public class AuthenticationService {
                 credential.setLastLoginIp(httpRequest.getRemoteAddr());
                 credentialRepository.save(credential);
 
-                // Step 6: Generate JWT with roles
-                String accessToken = jwtService.generateToken(user);
-                String refreshToken = jwtService.generateRefreshToken(user);
+                // Step 6: Read tenant config + create session
+                String tenantId = TenantContext.getTenantId();
+                long accessExpiryMinutes = tenantTokenConfigService.getAccessTokenExpiryMinutes(tenantId);
 
-                log.info("User '{}' logged in successfully", request.email());
+                // Step 7: Create Redis session (handles concurrent session eviction)
+                RedisSessionService.SessionCreateResult session = redisSessionService.createSession(tenantId,
+                                user.getUserId(), httpRequest.getRemoteAddr());
+
+                // Step 8: Generate JWT access token with dynamic expiry
+                String accessToken = jwtService.generateToken(user, accessExpiryMinutes);
+
+                log.info("User '{}' logged in successfully (tenant={})", request.email(), tenantId);
 
                 return new LoginResponse(
-                                accessToken, refreshToken, "Bearer", jwtExpiration / 1000,
+                                accessToken,
+                                session.refreshToken(),
+                                "Bearer",
+                                accessExpiryMinutes * 60, // convert minutes to seconds
                                 new LoginResponse.UserInfo(
                                                 user.getUserId(), user.getEmail(),
                                                 user.getFirstName(), user.getLastName(),
-                                                user.getRoleNames()));
+                                                user.getRoleNames(),
+                                                user.getCustomPermissions()));
         }
 
         /**
-         * Refresh an access token using a valid refresh token.
+         * Refresh access token using opaque refresh token.
+         * Validates session in Redis, rotates the refresh token.
          */
         public LoginResponse refreshToken(String refreshToken) {
-                String email = jwtService.extractUsername(refreshToken);
-                User user = userRepository.findByEmailWithRolesAndCredential(email)
+                String tenantId = TenantContext.getTenantId();
+
+                // Validate + rotate via Redis
+                RedisSessionService.SessionRefreshResult result = redisSessionService.refreshSession(refreshToken,
+                                tenantId);
+
+                if (result == null) {
+                        throw new BusinessException(HttpStatus.UNAUTHORIZED, "Unauthorized",
+                                        "Invalid or expired refresh token");
+                }
+
+                // Load user for JWT generation
+                User user = userRepository.findById(java.util.Objects.requireNonNull(result.userId()))
                                 .orElseThrow(() -> new BusinessException(
                                                 HttpStatus.UNAUTHORIZED, "Unauthorized", "User not found"));
 
-                if (!jwtService.isTokenValid(refreshToken, user)) {
-                        throw new BusinessException(HttpStatus.UNAUTHORIZED, "Unauthorized", "Invalid refresh token");
-                }
+                // Generate new access token with dynamic expiry
+                long accessExpiryMinutes = tenantTokenConfigService.getAccessTokenExpiryMinutes(tenantId);
+                String newAccessToken = jwtService.generateToken(user, accessExpiryMinutes);
 
-                String newAccessToken = jwtService.generateToken(user);
+                log.debug("Token refreshed for user {} (tenant={})", result.userId(), tenantId);
 
                 return new LoginResponse(
-                                newAccessToken, refreshToken, "Bearer", jwtExpiration / 1000,
+                                newAccessToken,
+                                result.newRefreshToken(),
+                                "Bearer",
+                                accessExpiryMinutes * 60,
                                 new LoginResponse.UserInfo(
                                                 user.getUserId(), user.getEmail(),
                                                 user.getFirstName(), user.getLastName(),
-                                                user.getRoleNames()));
+                                                user.getRoleNames(),
+                                                user.getCustomPermissions()));
+        }
+
+        /**
+         * Logout — delete the current session from Redis.
+         */
+        public void logout(String refreshToken) {
+                String tenantId = TenantContext.getTenantId();
+                boolean deleted = redisSessionService.logout(refreshToken, tenantId);
+                if (deleted) {
+                        log.info("User logged out successfully (tenant={})", tenantId);
+                } else {
+                        log.debug("Logout: session not found or already expired (tenant={})", tenantId);
+                }
         }
 
         /**
@@ -210,6 +261,7 @@ public class AuthenticationService {
                                 user.getAddress(), user.getArea(), user.getCity(),
                                 user.getState(), user.getPincode(), user.getEducation(),
                                 user.getBusinessInfo(), user.getIsActive(), user.getRoleNames(),
+                                user.getCustomPermissions(),
                                 user.getCreatedAt(), user.getUpdatedAt());
         }
 }

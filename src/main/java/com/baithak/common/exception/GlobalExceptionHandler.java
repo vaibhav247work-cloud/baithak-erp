@@ -1,5 +1,6 @@
 package com.baithak.common.exception;
 
+import com.baithak.common.response.ApiResponse;
 import jakarta.servlet.http.HttpServletRequest;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.HttpStatus;
@@ -23,71 +24,47 @@ import java.util.Map;
 public class GlobalExceptionHandler {
 
     @ExceptionHandler(BusinessException.class)
-    public ResponseEntity<ErrorResponse> handleBusinessException(
+    public ResponseEntity<ApiResponse<Void>> handleBusinessException(
             BusinessException ex,
             HttpServletRequest request) {
-        log.error("Business exception: {}", ex.getMessage(), ex);
+        log.error("Business exception: {} - {}", ex.getError(), ex.getMessage(), ex);
         
-        ErrorResponse errorResponse = new ErrorResponse(
-                ex.getStatus().value(),
-                ex.getError(),
-                ex.getMessage(),
-                request.getRequestURI()
-        );
-        
-        return ResponseEntity.status(ex.getStatus()).body(errorResponse);
+        ApiResponse<Void> response = ApiResponse.error(ex.getStatus(), ex.getError(), ex.getMessage());
+        return ResponseEntity.status(ex.getStatus()).body(response);
     }
 
     @ExceptionHandler(ResourceNotFoundException.class)
-    public ResponseEntity<ErrorResponse> handleResourceNotFoundException(
+    public ResponseEntity<ApiResponse<Void>> handleResourceNotFoundException(
             ResourceNotFoundException ex,
             HttpServletRequest request) {
         log.error("Resource not found: {}", ex.getMessage());
         
-        ErrorResponse errorResponse = new ErrorResponse(
-                HttpStatus.NOT_FOUND.value(),
-                "Resource Not Found",
-                ex.getMessage(),
-                request.getRequestURI()
-        );
-        
-        return ResponseEntity.status(HttpStatus.NOT_FOUND).body(errorResponse);
+        ApiResponse<Void> response = ApiResponse.error(HttpStatus.NOT_FOUND, "Resource Not Found", ex.getMessage());
+        return ResponseEntity.status(HttpStatus.NOT_FOUND).body(response);
     }
 
     @ExceptionHandler(ValidationException.class)
-    public ResponseEntity<ErrorResponse> handleValidationException(
+    public ResponseEntity<ApiResponse<Void>> handleValidationException(
             ValidationException ex,
             HttpServletRequest request) {
         log.error("Validation exception: {}", ex.getMessage());
         
-        ErrorResponse errorResponse = new ErrorResponse(
-                HttpStatus.BAD_REQUEST.value(),
-                "Validation Error",
-                ex.getMessage(),
-                request.getRequestURI()
-        );
-        
-        return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(errorResponse);
+        ApiResponse<Void> response = ApiResponse.error(HttpStatus.BAD_REQUEST, "Validation Error", ex.getMessage());
+        return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(response);
     }
 
     @ExceptionHandler(UnauthorizedException.class)
-    public ResponseEntity<ErrorResponse> handleUnauthorizedException(
+    public ResponseEntity<ApiResponse<Void>> handleUnauthorizedException(
             UnauthorizedException ex,
             HttpServletRequest request) {
         log.error("Unauthorized access: {}", ex.getMessage());
         
-        ErrorResponse errorResponse = new ErrorResponse(
-                HttpStatus.UNAUTHORIZED.value(),
-                "Unauthorized",
-                ex.getMessage(),
-                request.getRequestURI()
-        );
-        
-        return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(errorResponse);
+        ApiResponse<Void> response = ApiResponse.error(HttpStatus.UNAUTHORIZED, "Unauthorized", ex.getMessage());
+        return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(response);
     }
 
     @ExceptionHandler(MethodArgumentNotValidException.class)
-    public ResponseEntity<ErrorResponse> handleMethodArgumentNotValid(
+    public ResponseEntity<ApiResponse<Map<String, String>>> handleMethodArgumentNotValid(
             MethodArgumentNotValidException ex,
             HttpServletRequest request) {
         log.error("Validation failed: {}", ex.getMessage());
@@ -99,51 +76,33 @@ public class GlobalExceptionHandler {
             errors.put(fieldName, errorMessage);
         });
         
-        ErrorResponse errorResponse = new ErrorResponse(
-                HttpStatus.BAD_REQUEST.value(),
-                "Validation Error",
-                "Invalid input parameters",
-                request.getRequestURI(),
-                errors
-        );
-        
-        return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(errorResponse);
+        ApiResponse<Map<String, String>> response = new ApiResponse<>(false, "Validation failed", errors, 
+                HttpStatus.BAD_REQUEST.value(), "Validation Error", null);
+        return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(response);
     }
 
     @ExceptionHandler(BadCredentialsException.class)
-    public ResponseEntity<ErrorResponse> handleBadCredentials(
+    public ResponseEntity<ApiResponse<Void>> handleBadCredentials(
             BadCredentialsException ex,
             HttpServletRequest request) {
         log.error("Bad credentials: {}", ex.getMessage());
         
-        ErrorResponse errorResponse = new ErrorResponse(
-                HttpStatus.UNAUTHORIZED.value(),
-                "Unauthorized",
-                "Invalid username or password",
-                request.getRequestURI()
-        );
-        
-        return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(errorResponse);
+        ApiResponse<Void> response = ApiResponse.error(HttpStatus.UNAUTHORIZED, "Unauthorized", "Invalid username or password");
+        return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(response);
     }
 
     @ExceptionHandler(AccessDeniedException.class)
-    public ResponseEntity<ErrorResponse> handleAccessDenied(
+    public ResponseEntity<ApiResponse<Void>> handleAccessDenied(
             AccessDeniedException ex,
             HttpServletRequest request) {
         log.error("Access denied: {}", ex.getMessage());
         
-        ErrorResponse errorResponse = new ErrorResponse(
-                HttpStatus.FORBIDDEN.value(),
-                "Forbidden",
-                "Access denied",
-                request.getRequestURI()
-        );
-        
-        return ResponseEntity.status(HttpStatus.FORBIDDEN).body(errorResponse);
+        ApiResponse<Void> response = ApiResponse.error(HttpStatus.FORBIDDEN, "Forbidden", "Access denied: " + ex.getMessage());
+        return ResponseEntity.status(HttpStatus.FORBIDDEN).body(response);
     }
 
     @ExceptionHandler(MethodArgumentTypeMismatchException.class)
-    public ResponseEntity<ErrorResponse> handleTypeMismatch(
+    public ResponseEntity<ApiResponse<Void>> handleTypeMismatch(
             MethodArgumentTypeMismatchException ex,
             HttpServletRequest request) {
         log.error("Type mismatch: {}", ex.getMessage());
@@ -151,29 +110,18 @@ public class GlobalExceptionHandler {
         String message = String.format("Invalid value '%s' for parameter '%s'",
                 ex.getValue(), ex.getName());
         
-        ErrorResponse errorResponse = new ErrorResponse(
-                HttpStatus.BAD_REQUEST.value(),
-                "Bad Request",
-                message,
-                request.getRequestURI()
-        );
-        
-        return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(errorResponse);
+        ApiResponse<Void> response = ApiResponse.error(HttpStatus.BAD_REQUEST, "Bad Request", message);
+        return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(response);
     }
 
     @ExceptionHandler(Exception.class)
-    public ResponseEntity<ErrorResponse> handleGenericException(
+    public ResponseEntity<ApiResponse<Void>> handleGenericException(
             Exception ex,
             HttpServletRequest request) {
-        log.error("Unexpected error occurred", ex);
+        log.error("Unexpected error occurred at {}: {}", request.getRequestURI(), ex.getMessage(), ex);
         
-        ErrorResponse errorResponse = new ErrorResponse(
-                HttpStatus.INTERNAL_SERVER_ERROR.value(),
-                "Internal Server Error",
-                "An unexpected error occurred. Please try again later.",
-                request.getRequestURI()
-        );
-        
-        return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body(errorResponse);
+        ApiResponse<Void> response = ApiResponse.error(HttpStatus.INTERNAL_SERVER_ERROR, "Internal Server Error", 
+                "An unexpected error occurred. Please try again later.");
+        return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body(response);
     }
 }

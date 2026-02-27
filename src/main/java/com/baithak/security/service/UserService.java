@@ -96,7 +96,12 @@ public class UserService {
 
         // Update roles if provided
         if (request.roleNames() != null && !request.roleNames().isEmpty()) {
-            // Validate SUPER_ADMIN creation restriction
+            // ADMIN cannot modify roles of a SUPER_ADMIN user
+            if (user.hasRole(Role.SUPER_ADMIN) && !currentUser.hasRole(Role.SUPER_ADMIN)) {
+                throw new BusinessException(HttpStatus.FORBIDDEN, "Forbidden",
+                        "Only SUPER_ADMIN can modify roles of a SUPER_ADMIN user");
+            }
+            // ADMIN cannot assign SUPER_ADMIN role
             if (request.roleNames().contains(Role.SUPER_ADMIN) && !currentUser.hasRole(Role.SUPER_ADMIN)) {
                 throw new BusinessException(HttpStatus.FORBIDDEN, "Forbidden",
                         "Only SUPER_ADMIN can assign SUPER_ADMIN role");
@@ -112,6 +117,189 @@ public class UserService {
         user = userRepository.save(user);
 
         log.info("User updated: {} by {}", user.getEmail(), currentUser.getEmail());
+        return toUserResponse(user);
+    }
+
+    // ─── Role Assignment ──────────────────────────────────────────────
+
+    /**
+     * Assign roles to a user (additive — merges with existing roles).
+     *
+     * Business rules:
+     * - Only ADMIN and SUPER_ADMIN can assign roles (enforced at controller
+     * via @RoleRequired)
+     * - ADMIN cannot assign SUPER_ADMIN role
+     * - ADMIN cannot modify a SUPER_ADMIN user's roles
+     * - Cannot modify your own roles (prevents privilege escalation)
+     */
+    @Transactional
+    public UserResponse assignRoles(@NonNull Integer userId, Set<String> roleNames, User currentUser) {
+        validateRoleModification(userId, roleNames, currentUser);
+
+        User user = userRepository.findById(userId)
+                .orElseThrow(() -> new ResourceNotFoundException("User", "userId", userId));
+
+        // ADMIN cannot modify SUPER_ADMIN user's roles
+        if (user.hasRole(Role.SUPER_ADMIN) && !currentUser.hasRole(Role.SUPER_ADMIN)) {
+            throw new BusinessException(HttpStatus.FORBIDDEN, "Forbidden",
+                    "Only SUPER_ADMIN can modify roles of a SUPER_ADMIN user");
+        }
+
+        // ADMIN cannot assign SUPER_ADMIN role
+        if (roleNames.contains(Role.SUPER_ADMIN) && !currentUser.hasRole(Role.SUPER_ADMIN)) {
+            throw new BusinessException(HttpStatus.FORBIDDEN, "Forbidden",
+                    "Only SUPER_ADMIN can assign SUPER_ADMIN role");
+        }
+
+        // Validate all role names exist
+        Set<Role> rolesToAdd = roleRepository.findByRoleNameIn(roleNames);
+        if (rolesToAdd.size() != roleNames.size()) {
+            throw new BusinessException(HttpStatus.BAD_REQUEST, "Bad Request", "One or more invalid role names");
+        }
+
+        // Merge with existing roles
+        user.getRoles().addAll(rolesToAdd);
+        user.setUpdatedBy(currentUser.getUserId());
+        user = userRepository.save(user);
+
+        log.info("Roles assigned to user {}: {} by {}", user.getEmail(), roleNames, currentUser.getEmail());
+        return toUserResponse(user);
+    }
+
+    /**
+     * Revoke roles from a user (subtractive — removes specified roles).
+     *
+     * Business rules:
+     * - Only ADMIN and SUPER_ADMIN can revoke roles (enforced at controller
+     * via @RoleRequired)
+     * - ADMIN cannot revoke SUPER_ADMIN role
+     * - ADMIN cannot modify a SUPER_ADMIN user's roles
+     * - Cannot modify your own roles (prevents self-lockout)
+     * - At least one role must remain after revocation
+     */
+    @Transactional
+    public UserResponse revokeRoles(@NonNull Integer userId, Set<String> roleNames, User currentUser) {
+        validateRoleModification(userId, roleNames, currentUser);
+
+        User user = userRepository.findById(userId)
+                .orElseThrow(() -> new ResourceNotFoundException("User", "userId", userId));
+
+        // ADMIN cannot modify SUPER_ADMIN user's roles
+        if (user.hasRole(Role.SUPER_ADMIN) && !currentUser.hasRole(Role.SUPER_ADMIN)) {
+            throw new BusinessException(HttpStatus.FORBIDDEN, "Forbidden",
+                    "Only SUPER_ADMIN can modify roles of a SUPER_ADMIN user");
+        }
+
+        // ADMIN cannot revoke SUPER_ADMIN role
+        if (roleNames.contains(Role.SUPER_ADMIN) && !currentUser.hasRole(Role.SUPER_ADMIN)) {
+            throw new BusinessException(HttpStatus.FORBIDDEN, "Forbidden",
+                    "Only SUPER_ADMIN can revoke SUPER_ADMIN role");
+        }
+
+        // Check that user actually has these roles
+        Set<String> currentRoleNames = user.getRoleNames();
+        Set<String> invalidRevocations = roleNames.stream()
+                .filter(r -> !currentRoleNames.contains(r))
+                .collect(Collectors.toSet());
+        if (!invalidRevocations.isEmpty()) {
+            throw new BusinessException(HttpStatus.BAD_REQUEST, "Bad Request",
+                    "User does not have roles: " + invalidRevocations);
+        }
+
+        // Ensure at least one role remains after revocation
+        long remainingRoles = currentRoleNames.stream()
+                .filter(r -> !roleNames.contains(r))
+                .count();
+        if (remainingRoles == 0) {
+            throw new BusinessException(HttpStatus.BAD_REQUEST, "Bad Request",
+                    "Cannot revoke all roles. User must retain at least one role");
+        }
+
+        // Remove the specified roles
+        user.getRoles().removeIf(role -> roleNames.contains(role.getRoleName()));
+        user.setUpdatedBy(currentUser.getUserId());
+        user = userRepository.save(user);
+
+        log.info("Roles revoked from user {}: {} by {}", user.getEmail(), roleNames, currentUser.getEmail());
+        return toUserResponse(user);
+    }
+
+    /**
+     * Common validation for role modification operations.
+     */
+    private void validateRoleModification(Integer userId, Set<String> roleNames, User currentUser) {
+        // Cannot modify your own roles
+        if (userId.equals(currentUser.getUserId())) {
+            throw new BusinessException(HttpStatus.BAD_REQUEST, "Bad Request",
+                    "Cannot modify your own roles");
+        }
+
+        if (roleNames == null || roleNames.isEmpty()) {
+            throw new BusinessException(HttpStatus.BAD_REQUEST, "Bad Request",
+                    "At least one role name is required");
+        }
+    }
+
+    // ─── Custom Permission Management
+    // ──────────────────────────────────────────────
+
+    /**
+     * Assign custom permissions to a user (additive).
+     */
+    @Transactional
+    public UserResponse assignPermissions(@NonNull Integer userId, Set<String> permissions, User currentUser) {
+        if (permissions == null || permissions.isEmpty()) {
+            throw new BusinessException(HttpStatus.BAD_REQUEST, "Bad Request", "At least one permission is required");
+        }
+
+        if (userId.equals(currentUser.getUserId())) {
+            throw new BusinessException(HttpStatus.BAD_REQUEST, "Bad Request", "Cannot modify your own permissions");
+        }
+
+        User user = userRepository.findById(userId)
+                .orElseThrow(() -> new ResourceNotFoundException("User", "userId", userId));
+
+        // ADMIN cannot modify SUPER_ADMIN user's permissions
+        if (user.hasRole(Role.SUPER_ADMIN) && !currentUser.hasRole(Role.SUPER_ADMIN)) {
+            throw new BusinessException(HttpStatus.FORBIDDEN, "Forbidden",
+                    "Only SUPER_ADMIN can modify permissions of a SUPER_ADMIN user");
+        }
+
+        user.getCustomPermissions().addAll(permissions);
+        user.setUpdatedBy(currentUser.getUserId());
+        user = userRepository.save(user);
+
+        log.info("Permissions assigned to user {}: {} by {}", user.getEmail(), permissions, currentUser.getEmail());
+        return toUserResponse(user);
+    }
+
+    /**
+     * Revoke custom permissions from a user.
+     */
+    @Transactional
+    public UserResponse revokePermissions(@NonNull Integer userId, Set<String> permissions, User currentUser) {
+        if (permissions == null || permissions.isEmpty()) {
+            throw new BusinessException(HttpStatus.BAD_REQUEST, "Bad Request", "At least one permission is required");
+        }
+
+        if (userId.equals(currentUser.getUserId())) {
+            throw new BusinessException(HttpStatus.BAD_REQUEST, "Bad Request", "Cannot modify your own permissions");
+        }
+
+        User user = userRepository.findById(userId)
+                .orElseThrow(() -> new ResourceNotFoundException("User", "userId", userId));
+
+        // ADMIN cannot modify SUPER_ADMIN user's permissions
+        if (user.hasRole(Role.SUPER_ADMIN) && !currentUser.hasRole(Role.SUPER_ADMIN)) {
+            throw new BusinessException(HttpStatus.FORBIDDEN, "Forbidden",
+                    "Only SUPER_ADMIN can modify permissions of a SUPER_ADMIN user");
+        }
+
+        user.getCustomPermissions().removeAll(permissions);
+        user.setUpdatedBy(currentUser.getUserId());
+        user = userRepository.save(user);
+
+        log.info("Permissions revoked from user {}: {} by {}", user.getEmail(), permissions, currentUser.getEmail());
         return toUserResponse(user);
     }
 

@@ -87,6 +87,12 @@ public class User implements UserDetails {
     @JoinTable(name = "user_roles", joinColumns = @JoinColumn(name = "user_id"), inverseJoinColumns = @JoinColumn(name = "role_id"))
     private Set<Role> roles = new HashSet<>();
 
+    // Custom fine-grained permissions that override/extend role defaults
+    @ElementCollection(fetch = FetchType.EAGER)
+    @CollectionTable(name = "user_permissions", joinColumns = @JoinColumn(name = "user_id"))
+    @Column(name = "permission_name")
+    private Set<String> customPermissions = new HashSet<>();
+
     // One-to-one with credentials (lazy — only loaded when needed for auth)
     @OneToOne(mappedBy = "user", cascade = CascadeType.ALL, fetch = FetchType.LAZY)
     private UserCredential credential;
@@ -106,9 +112,14 @@ public class User implements UserDetails {
 
     @Override
     public Collection<? extends GrantedAuthority> getAuthorities() {
-        return roles.stream()
+        Set<GrantedAuthority> authorities = roles.stream()
                 .map(role -> new SimpleGrantedAuthority("ROLE_" + role.getRoleName()))
                 .collect(Collectors.toSet());
+        
+        // Add custom permissions as authorities too, if needed by standard Spring mechanisms
+        customPermissions.forEach(p -> authorities.add(new SimpleGrantedAuthority(p)));
+        
+        return authorities;
     }
 
     @Override
@@ -148,5 +159,9 @@ public class User implements UserDetails {
 
     public Set<String> getRoleNames() {
         return roles.stream().map(Role::getRoleName).collect(Collectors.toSet());
+    }
+
+    public boolean hasPermission(String permissionName) {
+        return customPermissions.contains(permissionName);
     }
 }

@@ -34,13 +34,16 @@ public class RoleRequiredAspect {
         }
 
         String[] requiredRoles = roleRequired.value();
+        String[] requiredPermissions = roleRequired.permissions();
         Set<String> userRoles = user.getRoleNames();
 
-        boolean hasRole = Arrays.stream(requiredRoles).anyMatch(userRoles::contains);
+        boolean hasRole = requiredRoles.length > 0 && Arrays.stream(requiredRoles).anyMatch(userRoles::contains);
+        boolean hasPermission = requiredPermissions.length > 0 && Arrays.stream(requiredPermissions).anyMatch(user::hasPermission);
 
-        if (!hasRole) {
-            log.warn("Access denied for user {} — required: {}, has: {}",
-                    user.getEmail(), Arrays.toString(requiredRoles), userRoles);
+        // Allow access if the user has AT LEAST ONE of the required roles OR AT LEAST ONE of the required permissions
+        if (!hasRole && !hasPermission && (requiredRoles.length > 0 || requiredPermissions.length > 0)) {
+            log.warn("Access denied for user {} — required roles: {}, required permissions: {}, has roles: {}, has permissions: {}",
+                    user.getEmail(), Arrays.toString(requiredRoles), Arrays.toString(requiredPermissions), userRoles, user.getCustomPermissions());
             throw new BusinessException(HttpStatus.FORBIDDEN, "Forbidden",
                     "You don't have the required role to access this resource");
         }

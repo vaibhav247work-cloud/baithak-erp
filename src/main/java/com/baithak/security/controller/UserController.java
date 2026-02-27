@@ -2,6 +2,8 @@ package com.baithak.security.controller;
 
 import com.baithak.common.response.ApiResponse;
 import com.baithak.security.annotation.RoleRequired;
+import com.baithak.security.dto.PermissionAssignmentRequest;
+import com.baithak.security.dto.RoleAssignmentRequest;
 import com.baithak.security.dto.UpdateUserRequest;
 import com.baithak.security.dto.UserResponse;
 import com.baithak.security.entity.User;
@@ -64,5 +66,54 @@ public class UserController {
             @AuthenticationPrincipal User currentUser) {
         UserResponse user = userService.deactivateUser(userId, currentUser);
         return ResponseEntity.ok(ApiResponse.success("User deactivated", user));
+    }
+
+    // ─── Role Management ──────────────────────────────────────────────
+
+    @PostMapping("/{userId}/roles/assign")
+    @RoleRequired({ "SUPER_ADMIN", "ADMIN" })
+    @Operation(summary = "Assign roles to user", description = "Additive — merges with existing roles. ADMIN cannot assign SUPER_ADMIN.")
+    public ResponseEntity<ApiResponse<UserResponse>> assignRoles(
+            @PathVariable int userId,
+            @Valid @RequestBody RoleAssignmentRequest request,
+            @AuthenticationPrincipal User currentUser) {
+        UserResponse user = userService.assignRoles(userId, request.roleNames(), currentUser);
+        return ResponseEntity.ok(ApiResponse.success("Roles assigned successfully", user));
+    }
+
+    @PostMapping("/{userId}/roles/revoke")
+    @RoleRequired({ "SUPER_ADMIN", "ADMIN" })
+    @Operation(summary = "Revoke roles from user", description = "Subtractive — removes specified roles. At least one role must remain.")
+    public ResponseEntity<ApiResponse<UserResponse>> revokeRoles(
+            @PathVariable int userId,
+            @Valid @RequestBody RoleAssignmentRequest request,
+            @AuthenticationPrincipal User currentUser) {
+        UserResponse user = userService.revokeRoles(userId, request.roleNames(), currentUser);
+        return ResponseEntity.ok(ApiResponse.success("Roles revoked successfully", user));
+    }
+
+    // ─── Custom Permission Management
+    // ──────────────────────────────────────────────
+
+    @PostMapping("/{userId}/permissions/assign")
+    @RoleRequired({ "SUPER_ADMIN", "ADMIN" })
+    @Operation(summary = "Assign custom permissions to user", description = "Additive — merges with existing custom permissions.")
+    public ResponseEntity<ApiResponse<UserResponse>> assignPermissions(
+            @PathVariable int userId,
+            @Valid @RequestBody PermissionAssignmentRequest request,
+            @AuthenticationPrincipal User currentUser) {
+        UserResponse user = userService.assignPermissions(userId, request.permissions(), currentUser);
+        return ResponseEntity.ok(ApiResponse.success("Permissions assigned successfully", user));
+    }
+
+    @PostMapping("/{userId}/permissions/revoke")
+    @RoleRequired({ "SUPER_ADMIN", "ADMIN" })
+    @Operation(summary = "Revoke custom permissions from user", description = "Subtractive — removes specified permissions.")
+    public ResponseEntity<ApiResponse<UserResponse>> revokePermissions(
+            @PathVariable int userId,
+            @Valid @RequestBody PermissionAssignmentRequest request,
+            @AuthenticationPrincipal User currentUser) {
+        UserResponse user = userService.revokePermissions(userId, request.permissions(), currentUser);
+        return ResponseEntity.ok(ApiResponse.success("Permissions revoked successfully", user));
     }
 }

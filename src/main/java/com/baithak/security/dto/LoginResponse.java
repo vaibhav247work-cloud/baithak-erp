@@ -21,6 +21,7 @@ public record LoginResponse(
                         String email,
                         @JsonProperty("first_name") String firstName,
                         @JsonProperty("last_name") String lastName,
-                        Set<String> roles) {
+                        Set<String> roles,
+                        Set<String> permissions) {
         }
 }
